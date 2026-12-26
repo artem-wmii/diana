@@ -39,3 +39,51 @@ Multiple random-order granule reflections (default `50` seeds) combined via:
 - **Integrity / Data Leakage Monitor:** Detects self-evaluation, SHA-256 duplicate datasets loaded twice (`content_hash`), ancestor/descendant leakage, shared root outside clean `Split in Two`, and exact row overlap.
 - **XAI & Analytics:** SHAP (`shap_summary`, `shap_values` beeswarm, `shap_dependence`), LIME (`lime_local`), Permutation Importance, Surrogate Decision Tree, PCA, t-SNE, ROC/AUC, Calibration Curve, Learning Curve, Correlation Heatmap, Quartile Heatmap, Skewness/Kurtosis, ANOVA Hypothesis Tests.
 - **AutoML Report:** Benchmarks all 10 classifiers (7 sklearn + `CSG`, `CSG-B`, `CSG-EPS`), best-model confusion matrix, top feature importances, Noise Stress Test, and recommendations (printable to PDF).
+
+## 5. Manual-Emulation Experiment Workflows
+When the user asks for an experiment, emulate the manual Workspace step-by-step so every intermediate node (`train`, `test`, granulated systems, result nodes) appears on the canvas with proper lineage and data-leakage checks.
+
+### Scenario A: Compare granulation methods with a specific classifier on a TT split
+Example: *"Compare CD and STD on TT split 0.5 using SVM"*
+1. Ensure dataset is loaded (`get_loaded_datasets` → `list_data_files` → `load_data_file`).
+2. `split_dataset(dataset_id, test_size=0.5)` → get `train_id` and `test_id`.
+3. For each requested method (`CD`, `STD`, `HOM`, `I-NOV`, etc.):
+   `cgran_granulate(dataset_id=train_id, mode=method, radius=...)` → get `gran_id`.
+   (Do NOT call `cgran_compare_all` when the user specifies a custom classifier like SVM, RF, KNN, etc. — `cgran_compare_all` runs its own CSG-based ERGR comparison.)
+4. For each `gran_id`:
+   `classify_pair(train_dataset_id=gran_id, test_dataset_id=test_id, clf_name="svm")`.
+5. Optionally include the raw `train_id` baseline:
+   `classify_pair(train_dataset_id=train_id, test_dataset_id=test_id, clf_name="svm")`.
+6. Summarize side-by-side in a table (Method, Granules, Reduction %, Accuracy, Balanced Accuracy, Macro-F1) and explicitly state all defaults used (e.g., `radius=0.5`).
+
+### Scenario B: Preprocessing + Classification (no leakage)
+1. `split_dataset(dataset_id, test_size=...)` → `train_id`, `test_id`.
+2. `run_preprocessing(dataset_id=train_id, method=...)` → `prep_train_id` (NEVER preprocess the whole dataset before splitting).
+3. `classify_pair(train_dataset_id=prep_train_id, test_dataset_id=test_id, clf_name=...)` (Auto-Preprocessing Alignment transforms raw `test_id` automatically).
+
+### Scenario C: ERGR Ensemble comparison
+- To compare all 9 granulation methods with ERGR/CSG ensembles: `cgran_compare_all(train_dataset_id=...)`.
+- To compare specific modes or CSG variants (`CSG`, `CSG-M`, `CSG-B`, `CSG-EPS`): `split_dataset` → call `cgran_ensemble(train_dataset_id=train_id, test_dataset_id=test_id, mode=..., csg_variant=..., n_seeds=...)` for each combination.
+
+### Scenario D: Radius sweep or interactivity ablation
+- Fixed-radius sweep (`STD` vs `CD`, `r = 0.2..0.95`): `cgran_radius_sweep(train_dataset_id=...)`.
+- Base vs interactive / `CSG-B` variants (`HOM`, `CD`, `STD`): `cgran_interactivity_study(train_dataset_id=...)`.
+
+### Scenario E: Balancing / outlier removal before classification
+1. `split_dataset(dataset_id, test_size=...)` → `train_id`, `test_id`.
+2. Apply `dataset_op("balance", train_id)` or `run_outlier_detection(train_id)` ONLY on `train_id`.
+3. Evaluate with `classify_pair(modified_train_id, test_id, clf_name=...)` (and compare against unmodified `train_id`).
+
+### Scenario F: Benchmarks, AutoML & Feature Analysis
+- All 10 classifiers: `run_benchmark(dataset_id, test_size=...)`.
+- Full diagnostic report: `run_automl_report(dataset_id)`.
+- Noise robustness: `run_noise_test(dataset_id)`.
+- Feature selection / RST: `run_rfe`, `run_hypothesis_tests`, `run_feature_importance`, `run_rst_analysis`.
+
+### Choosing Between Atomic Workflows vs. All-in-One Tools
+- Use **atomic Workspace workflows** (`split_dataset` → `cgran_granulate` / `run_preprocessing` → `classify_pair`) when the user specifies custom parameters (e.g., a specific classifier like SVM/RF/KNN, a custom `test_size`, or specific granulation methods).
+- Use **all-in-one tools** when the user asks broadly for a comprehensive study or built-in comparison: `cgran_compare_all` (*Compare granulation methods*), `cgran_radius_sweep`, `cgran_interactivity_study`, `run_benchmark`, `run_automl_report`, `run_noise_test`.
+
+### Golden Rule for Data Leakage
+For **atomic multi-step workflows**, always split **first** (`split_dataset`), then granulate / preprocess / balance / remove outliers **only on the training node**, and finally classify the untouched **test node** (`classify_pair`).
+For **all-in-one tools** (`cgran_compare_all`, `cgran_radius_sweep`, `cgran_interactivity_study`, `run_benchmark`, `run_automl_report`, `run_noise_test`), you do **not** need to pre-split the dataset — they handle their own internal splitting and evaluation.
