@@ -1,0 +1,10 @@
+Class
+Age
+Menopause
+Tumor_Size
+Inv_Nodes
+Node_Caps
+Deg_Malig
+Breast
+Breast_Quad
+Irradiat

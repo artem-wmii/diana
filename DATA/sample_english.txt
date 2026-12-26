@@ -1,0 +1,12 @@
+Welcome to Granula App! This is a sample text in English for testing the new text analysis module.
+
+Text analysis, also known as Natural Language Processing (NLP), is a fascinating field of data science. It allows us to process vast amounts of human language in automated ways.
+
+Common techniques include:
+- Tokenization (splitting text into words)
+- Stopword removal (filtering out common words like 'the' or 'is')
+- Sentiment analysis (determining the mood of the text)
+- Topic modeling (finding what the text is about)
+
+By integrating these features into Granula, we provide a more comprehensive platform for all types of data research. 
+Hope you enjoy these new capabilities!

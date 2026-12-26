@@ -1,0 +1,62 @@
+# Environment / secrets – NEVER commit these
+.env
+.env.*
+secrets.py
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+portable_dist/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+lib/
+lib64/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs, temp & large archives
+*.log
+*.tmp
+*.temp
+*.zip
+logs/
+tmp/
+startup_*.txt
+crash_*.txt
+out*.txt
+traceback_out.txt
+final_test_results*.txt
+test_output.txt
+test_results*.txt
+catboost_info/
+paper_igrc_v6/
+.experiment_history.json
+
+# Git
+*.orig

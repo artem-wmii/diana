@@ -1,0 +1,20 @@
+# Text Analysis Module Specification
+
+This document describes the technical details of the text analysis implementation.
+
+## 1. Data Loading
+The module supports standard UTF-8 encoded plain text files (.txt). It reads the entire content into memory for processing.
+
+## 2. Tokenization
+We use a simple regex-based tokenizer to separate words from punctuation. This ensures that 'data.' is counted as 'data' and '.'. 
+
+## 3. Statistical Metrics
+The following metrics are calculated:
+- **Character Count**: Including and excluding whitespaces.
+- **Word Count**: Total number of tokens identified as words.
+- **Sentence Count**: Based on standard delimiters (. ! ?).
+- **Average Word Length**: Total characters / Total words.
+- **Lexical Diversity**: (Unique words / Total words) * 100.
+
+## 4. Visualization
+The module interfaces with Matplotlib to generate bar charts showing top N most frequent words, excluding a predefined list of common stopwords.

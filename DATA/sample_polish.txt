@@ -1,0 +1,11 @@
+Witaj w Granula App! To jest przykładowy tekst w języku polskim, służący do przetestowania nowego modułu analizy tekstu. 
+
+Analiza danych tekstowych jest kluczowym elementem nowoczesnej nauki o danych. Dzięki niej możemy wyciągać wnioski z nieustrukturyzowanych informacji, takich jak opinie klientów, artykuły prasowe czy dokumentacja techniczna. 
+
+Główne cele tego modułu to:
+1. Szybkie wczytywanie plików tekstowych.
+2. Obliczanie podstawowych statystyk (liczba słów, zdań, znaków).
+3. Analiza częstotliwości występowania słów.
+4. Wizualizacja wyników w przystępnej formie.
+
+Mamy nadzieję, że to narzędzie okaże się przydatne w Twojej pracy z danymi!

@@ -1,0 +1,2680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Granula Web</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #6366f1;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 52px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--accent); }
+    .toolbar { display: flex; gap: 8px; align-items: center; }
+    button, select, input {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 12px;
+    }
+    button { cursor: pointer; transition: 0.15s; }
+    button:hover { border-color: var(--accent); background: #263449; }
+    button.primary { background: var(--accent2); border-color: var(--accent2); font-weight: 600; }
+    button.primary:hover { filter: brightness(1.1); }
+    button.danger { border-color: var(--err); color: #fca5a5; }
+    .layout { flex: 1; display: flex; overflow: hidden; }
+    aside.left {
+      width: 260px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 12px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+    .list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+    .list-item {
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+    .list-item:hover { border-color: var(--border); }
+    .list-item.active { border-color: var(--accent); background: #1e3a5f; }
+    .badge { font-size: 10px; padding: 2px 6px; border-radius: 99px; background: #0f172a; color: var(--muted); }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    nav.tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 16px 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      padding: 8px 14px;
+      border-radius: 6px 6px 0 0;
+      border: 1px solid transparent;
+      border-bottom: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab.active { background: var(--bg); color: var(--accent); border-color: var(--border); font-weight: 600; }
+    .tab[data-tab="canvas"] {
+      border-color: rgba(56, 189, 248, 0.75);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+      color: var(--accent);
+    }
+    .tab-body { flex: 1; padding: 16px; overflow-y: auto; }
+    .hidden { display: none !important; }
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 150px);
+      min-height: 460px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #0a101d;
+      overflow: hidden;
+    }
+    .canvas-viewport {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      position: relative;
+    }
+    .canvas-area {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+      background-image: radial-gradient(#1e293b 1px, transparent 1px);
+      background-size: 24px 24px;
+      transform-origin: 0 0;
+    }
+    .canvas-hud {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      backdrop-filter: blur(6px);
+    }
+    .canvas-hud button { padding: 4px 8px; font-size: 12px; }
+    .canvas-hud span { font-size: 11px; color: var(--muted); min-width: 38px; text-align: center; }
+    .node {
+      position: absolute;
+      width: 185px;
+      padding: 10px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      cursor: grab;
+      user-select: none;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      z-index: 2;
+    }
+    .node.active { border-color: var(--accent); }
+    .node.selected {
+      border-color: #38bdf8 !important;
+      background: linear-gradient(145deg, #1e3a5f, #172554) !important;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55), 0 0 18px rgba(56, 189, 248, 0.45), 0 8px 20px rgba(0,0,0,0.45);
+      transform: translateY(-1px);
+    }
+    #selectBox {
+      position: absolute;
+      border: 1px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+    }
+    .node.kind-model { border-color: var(--ok); background: #132a24; }
+    .node.kind-model.active { border-color: #4ade80; }
+    .node.kind-preprocessed { border-color: var(--warn); }
+    .node.kind-granulated { border-color: var(--accent2); }
+    .node.kind-split { border-color: #38bdf8; }
+    .node .name { font-weight: 600; font-size: 13px; margin-bottom: 4px; word-break: break-all; }
+    .node .meta { font-size: 11px; color: var(--muted); }
+    svg.connectors {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    #ctxMenu {
+      position: fixed;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+      min-width: 210px;
+      padding: 6px;
+      z-index: 9999;
+      display: none;
+    }
+    #ctxMenu .ctx-item {
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+    #ctxMenu .ctx-item:hover { background: var(--accent2); color: #fff; }
+    #ctxMenu .ctx-item.danger { color: #fca5a5; }
+    #ctxMenu .ctx-item.danger:hover { background: var(--err); color: #fff; }
+    #ctxMenu .ctx-item.has-sub { position: relative; justify-content: space-between; }
+    #ctxMenu .ctx-sub {
+      display: none;
+      position: absolute;
+      left: 100%;
+      top: -6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+      min-width: 215px;
+      padding: 6px;
+      z-index: 10000;
+    }
+    #ctxMenu .ctx-item.has-sub:hover > .ctx-sub { display: block; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(620px, 92vw);
+      max-height: 80vh;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-box.fullscreen {
+      width: 100vw !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+    .modal-box.fullscreen #resultModalBody { max-height: calc(100vh - 76px) !important; }
+    .float-win {
+      position: fixed;
+      width: min(920px, 88vw);
+      height: min(640px, 82vh);
+      min-width: 360px;
+      min-height: 220px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 22px 56px rgba(0, 0, 0, 0.65);
+      resize: both;
+      overflow: hidden;
+      z-index: 9500;
+    }
+    .float-win.fullscreen {
+      left: 0 !important;
+      top: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+    .float-win.fullscreen img.plot {
+      width: 100% !important;
+      max-height: 76vh;
+      object-fit: contain;
+    }
+    .float-win.fullscreen .cm-table td {
+      padding: 26px 40px;
+      font-size: 24px;
+      min-width: 108px;
+    }
+    .float-win.fullscreen .cm-table th {
+      font-size: 15px;
+      padding: 8px 14px;
+    }
+    .float-win.fullscreen svg {
+      width: 440px !important;
+      height: 440px !important;
+    }
+    .float-win-header {
+      padding: 10px 14px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 14px;
+      cursor: move;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .float-win-body {
+      padding: 14px;
+      overflow: auto;
+      flex: 1;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--accent); font-size: 15px; }
+    .modal-list { overflow-y: auto; max-height: 50vh; display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 6px; padding-right: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card h3 { font-size: 14px; margin-bottom: 10px; color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    th { color: var(--muted); position: sticky; top: 0; background: var(--panel); }
+    pre.out {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      color: #e2e8f0;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    img.plot { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 8px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+    .kpi-card {
+      background: linear-gradient(145deg, #172033, #0f172a);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 700; color: var(--text); }
+    .kpi-card.ok .kpi-val { color: #4ade80; }
+    .kpi-card.accent .kpi-val { color: var(--accent); }
+    .kpi-card.warn .kpi-val { color: #fbbf24; }
+    .bar-track { height: 8px; background: #0f172a; border-radius: 99px; overflow: hidden; min-width: 70px; }
+    .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+    .bar-fill.ok { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .cm-wrap { margin-top: 10px; }
+    .cm-table { width: auto; border-collapse: separate; border-spacing: 4px; }
+    .cm-table th { background: transparent; border: none; color: var(--muted); font-size: 11px; padding: 4px 8px; text-align: center; }
+    .cm-table td {
+      border: none;
+      border-radius: 8px;
+      padding: 15px 24px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #f8fafc;
+      min-width: 68px;
+    }
+    .fold-bars { display: flex; gap: 8px; align-items: flex-end; height: 110px; padding: 10px; background: #0f172a; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; }
+    .fold-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .fold-bar { width: 100%; max-width: 36px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, var(--accent), var(--accent2)); min-height: 6px; }
+    .fold-lbl { font-size: 10px; color: var(--muted); }
+    .fold-val { font-size: 10px; color: var(--text); font-weight: 600; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+    .pill { padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #1e293b; border: 1px solid var(--border); color: var(--text); }
+    .pill.core { background: rgba(34,197,94,0.16); border-color: #22c55e; color: #86efac; }
+    .pill.reduct { background: rgba(56,189,248,0.16); border-color: #38bdf8; color: #7dd3fc; }
+    .ctx-banner {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      line-height: 1.45;
+    }
+    .ctx-banner strong { color: #f8fafc; }
+    .ctx-banner .ctx-help { width: 100%; font-size: 11px; color: var(--muted); font-style: italic; margin-top: 2px; }
+    .res-note { font-size: 11px; color: var(--muted); margin-top: 6px; font-style: italic; }
+    .res-subtitle { font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+    aside.ai {
+      width: 340px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .ai-header { padding: 12px; border-bottom: 1px solid var(--border); font-weight: 700; color: var(--ok); display: flex; justify-content: space-between; align-items: center; }
+    .ai-messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+    .msg.user { background: #1e3a5f; align-self: flex-end; max-width: 90%; }
+    .msg.bot { background: var(--card); align-self: flex-start; max-width: 95%; }
+    .msg.sys { font-size: 11px; color: var(--muted); font-style: italic; }
+    .ai-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--border); }
+    .ai-input input { flex: 1; }
+    #progressBarWrap {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(420px, 86vw);
+      background: rgba(17, 24, 39, 0.96);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      z-index: 12000;
+      display: none;
+      backdrop-filter: blur(6px);
+    }
+    #progressBarWrap.show { display: block; }
+    .prog-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text); margin-bottom: 6px; font-weight: 600; }
+    .prog-track { height: 7px; background: #0f172a; border-radius: 99px; overflow: hidden; }
+    .prog-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent), #4ade80);
+      transition: width 0.2s linear;
+    }
+    #statusBar {
+      height: 26px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">⬡ Granula Web <span class="badge">FastAPI + SPA</span></div>
+    <div class="toolbar">
+      <input type="file" id="uploadInput" accept=".dat,.csv,.txt" class="hidden" />
+      <input type="file" id="wsImportInput" accept=".json,.granula" class="hidden" />
+      <button onclick="openDataModal()">📂 Load Data (DATA/)</button>
+      <button onclick="document.getElementById('wsImportInput').click()">📁 Load Workspace</button>
+      <button onclick="exportWorkspace()">💾 Save Workspace</button>
+      <button class="primary" onclick="runAutomlReport()">🤖✨ AutoML Report</button>
+      <button onclick="toggleAI()">🤖 AI Chat</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="left">
+      <div style="display:flex;flex-direction:column;max-height:36%;min-height:90px;">
+        <div class="section-title">Loaded Datasets</div>
+        <div id="loadedList" class="list" style="flex:1;"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="section-title">Data Files (DATA/)</div>
+        <div id="dataFilesList" class="list" style="flex:1;"></div>
+      </div>
+    </aside>
+
+    <main>
+      <nav class="tabs">
+        <button class="tab active" data-tab="canvas">Workspace</button>
+        <button class="tab" data-tab="table">Data & Stats</button>
+        <button class="tab" data-tab="ml">ML & Models</button>
+        <button class="tab" data-tab="analytics">Analytics & Plots</button>
+        <button class="tab hidden" data-tab="rst">Rough Sets (RST)</button>
+        <button class="tab" data-tab="ergrstudy">📊 ERGR Study</button>
+        <button class="tab" data-tab="history" id="historyTabBtn">History & Logs</button>
+      </nav>
+
+      <div class="tab-body">
+        <section id="tab-canvas">
+          <div class="canvas-shell">
+            <div class="canvas-hud">
+              <button onclick="zoomCanvas(-0.15)" title="Zoom out">−</button>
+              <span id="zoomLabel">100%</span>
+              <button onclick="zoomCanvas(0.15)" title="Zoom in">+</button>
+              <button onclick="resetCanvasView()" title="Reset view">Reset</button>
+              <button onclick="autoLayoutCanvas()" title="Auto-arrange nodes">↺ Auto-layout</button>
+              <button id="compareModelsBtn" class="primary hidden" onclick="compareSelectedModels()" title="Compare selected model nodes">📊 Compare (0)</button>
+              <button id="deleteSelectedBtn" class="danger hidden" onclick="deleteSelectedNodes()" title="Delete selected nodes">🗑️ Delete (0)</button>
+            </div>
+            <div class="canvas-viewport" id="canvasViewport">
+              <div class="canvas-area" id="canvasArea"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-table" class="hidden">
+          <div class="grid">
+            <div class="card" style="grid-column: 1 / -1;">
+              <h3>Dataset Preview</h3>
+              <div style="overflow:auto; max-height:360px;" id="tableContainer">Select a dataset on the left or double-click a node on Canvas.</div>
+            </div>
+            <div class="card">
+              <h3>Descriptive Statistics</h3>
+              <pre class="out" id="statsOut">No data.</pre>
+            </div>
+            <div class="card">
+              <h3>Class Distribution</h3>
+              <pre class="out" id="classOut">No data.</pre>
+            </div>
+            <div class="card hidden" id="metaInfoCard" style="grid-column: 1 / -1;">
+              <h3>Attribute Types / Dataset Metadata</h3>
+              <pre class="out" id="metaInfoOut"></pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-ml" class="hidden">
+          <div class="grid">
+            <div class="card">
+              <h3>Train / Evaluate</h3>
+              <div class="row">
+                <select id="mlClf">
+                  <option value="random forest">Random Forest</option>
+                  <option value="logistic regression">Logistic Regression</option>
+                  <option value="svm">SVM</option>
+                  <option value="knn">KNN</option>
+                  <option value="decision tree">Decision Tree</option>
+                  <option value="gradient boosting">Gradient Boosting</option>
+                  <option value="naive bayes">Naive Bayes</option>
+                </select>
+                <input id="mlTestSize" type="number" step="0.05" min="0.1" max="0.5" value="0.3" style="width:80px;" title="test_size" />
+                <input id="mlK" type="number" min="2" max="10" value="5" style="width:70px;" title="k folds" />
+              </div>
+              <div class="row">
+                <button class="primary" onclick="runTrainTest()">Train / Test</button>
+                <button onclick="runCrossVal()">Cross-Val (k)</button>
+                <button onclick="runLoo()">LOO</button>
+                <button onclick="runBenchmark()">Benchmark All</button>
+                <button onclick="runFeatImp()">Feature Importance</button>
+              </div>
+              <div id="mlView" style="margin-top:8px;">
+                <div class="res-note">Model results will appear here.</div>
+              </div>
+              <details style="margin-top:10px;">
+                <summary style="cursor:pointer;font-size:11px;color:var(--muted);">Show raw JSON</summary>
+                <pre class="out" id="mlOut" style="margin-top:6px;">No data.</pre>
+              </details>
+            </div>
+            <div class="card">
+              <h3>Feature Importance Plot</h3>
+              <div id="featImpPlot"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-analytics" class="hidden">
+          <div class="card">
+            <h3>Analytics, XAI & Statistical Plots</h3>
+            <div class="row">
+              <button onclick="loadPlot('corr_heatmap')">🔗 Correlations</button>
+              <button onclick="loadPlot('pca')">🔵 PCA 2D</button>
+              <button onclick="loadPlot('tsne')">🌌 t-SNE 2D</button>
+              <button onclick="loadPlot('class_dist')">⛔ Class Dist.</button>
+              <button onclick="loadPlot('histogram')">📊 Histogram</button>
+              <button onclick="loadPlot('quartile_heatmap')">🌡 Quartiles</button>
+              <button onclick="loadPlot('skew_kurtosis')">📐 Skew / Kurt.</button>
+              <button onclick="loadPlot('learning_curve')">📈 Learning Curve</button>
+              <button onclick="loadPlot('roc')">📉 ROC / AUC</button>
+              <button onclick="loadPlot('calibration')">🎯 Calibration</button>
+              <button onclick="loadPlot('shap_values')">✨ Shapley Values</button>
+              <button onclick="loadPlot('shap_summary')">🔮 SHAP Summary</button>
+              <button onclick="loadPlot('shap_dependence')">🔮 SHAP Dep.</button>
+              <button onclick="loadPlot('lime_local')">🔬 LIME Local</button>
+              <button onclick="loadPlot('permutation_importance')">🔀 Perm. Imp. (XAI)</button>
+              <button onclick="loadPlot('surrogate_tree')">🌳 Surrogate Tree</button>
+            </div>
+            <div class="row">
+              <button class="primary" onclick="runWhatIf()">🔀 What-If Simulator</button>
+              <button onclick="runRfe()">🎯 RFE Selection</button>
+              <button onclick="runNoiseTest()">⚡ Noise Stress Test</button>
+              <button onclick="runHypTests()">🧪 Hypothesis Tests (ANOVA)</button>
+            </div>
+            <div id="plotContainer"></div>
+          </div>
+        </section>
+
+        <section id="tab-rst" class="hidden">
+          <div class="card">
+            <h3>Rough Set Theory (RST)</h3>
+            <div class="row">
+              <button class="primary" onclick="runRst()">🧩 Compute γ, Core, Reduct & Significance</button>
+              <button onclick="opPreprocess('discretize')">Discretize (5 bins)</button>
+            </div>
+            <div id="rstView" style="margin-top:8px;">
+              <div class="res-note">Click the button above to run rough set analysis.</div>
+            </div>
+            <details style="margin-top:10px;">
+              <summary style="cursor:pointer;font-size:11px;color:var(--muted);">Show raw JSON</summary>
+              <pre class="out" id="rstOut" style="margin-top:6px;">No data.</pre>
+            </details>
+          </div>
+        </section>
+
+        <section id="tab-ergrstudy" class="hidden">
+          <div class="card">
+            <h3>📊 Precomputed ERGR Ensemble Study (35 Real Datasets × 50 iterations)</h3>
+            <div id="ergrStudyContent"><div class="res-note">Loading precomputed study results...</div></div>
+          </div>
+        </section>
+
+        <section id="tab-history" class="hidden">
+          <div class="grid">
+            <div class="card" style="grid-column: 1 / -1;">
+              <h3>⚠️ Integrity & Data Leakage Warnings</h3>
+              <div id="integrityOut"><div class="res-note">No integrity warnings detected.</div></div>
+            </div>
+            <div class="card">
+              <h3>Experiment History</h3>
+              <pre class="out" id="historyOut"></pre>
+            </div>
+            <div class="card">
+              <h3>Application Logs</h3>
+              <pre class="out" id="logsOut"></pre>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside class="ai" id="aiDrawer">
+      <div style="display:flex;flex-direction:column;height:52%;min-height:180px;border-bottom:2px solid var(--border);">
+        <div class="ai-header">
+          <span>🤖 Granula AI</span>
+          <button onclick="toggleAI()" style="padding:2px 8px;">✕</button>
+        </div>
+        <div class="ai-messages" id="aiMessages">
+          <div class="msg bot">Hi! I'm Granula Web AI. Ask me to load datasets, train models, run benchmarks, granulate, preprocess, or analyze results.</div>
+        </div>
+        <div class="ai-input">
+          <input id="aiInput" placeholder="e.g. run benchmark..." onkeydown="if(event.key==='Enter') sendAI()" />
+          <button class="primary" onclick="sendAI()">Send</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0;padding:10px 12px;overflow:hidden;">
+        <div class="section-title" style="margin-bottom:8px;">⬡ Granulation Guide (click to explain)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('STD')">STD</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('CD')">CD</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('HOM')">HOM</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('I-NOV')">I-NOV</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('I-REL')">I-REL</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('I-GUARD')">I-GUARD</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('I-ADAPT')">I-ADAPT</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('I-CM')">I-CM</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('I-LISTEN')">I-LISTEN</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('CSG')">CSG Variants</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('BAL')">HOM-B / CD-B / STD-B</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('CD_INT')">CD+LISTEN / CD+CM</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('HYB')">CD/STD+NOV/GUARD</button>
+          <button style="padding:4px 8px;font-size:11px;" onclick="showGranGuide('ENS')">ERGR Ensemble</button>
+        </div>
+        <div id="granGuideBox" style="flex:1;overflow-y:auto;background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;line-height:1.5;color:#cbd5e1;">
+          Click any method above to see a plain-English explanation of how it works.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="progressBarWrap">
+    <div class="prog-label">
+      <span id="progText">Working on calculation...</span>
+      <span id="progTime" style="color:var(--accent);">2.0s</span>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+  </div>
+  <div id="statusBar">Ready.</div>
+  <div id="ctxMenu"></div>
+  <div id="dataModal" class="modal-backdrop" onclick="if(event.target===this) closeDataModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>📂 Default directory: DATA/</span>
+        <div style="display:flex;gap:6px;">
+          <button onclick="closeDataModal(); document.getElementById('uploadInput').click()">↑ Upload from disk</button>
+          <button onclick="closeDataModal()">✕</button>
+        </div>
+      </div>
+      <input id="dataSearch" placeholder="Search file (e.g. iris, diabetes, australian)..." oninput="filterDataModal()" />
+      <div class="modal-list" id="dataModalList"></div>
+    </div>
+  </div>
+  <div id="splitModal" class="modal-backdrop" onclick="if(event.target===this) closeSplitModal()">
+    <div class="modal-box" style="width:min(440px,92vw);">
+      <div class="modal-header">
+        <span>✂️ Split in Two</span>
+        <button onclick="closeSplitModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:12px;color:var(--muted);">Dataset: <strong id="splitDatasetName" style="color:var(--text);"></strong></div>
+        <label style="font-size:12px;color:var(--muted);">Train / Test Ratio
+          <input id="splitRange" type="range" min="10" max="90" step="5" value="70" style="width:100%;margin-top:6px;" oninput="updateSplitPreview()" />
+        </label>
+        <div id="splitPreview" style="font-size:13px;font-weight:600;color:var(--accent);text-align:center;">Train: 70% · Test: 30%</div>
+        <button class="primary" onclick="submitSplitModal()">Split Dataset</button>
+      </div>
+    </div>
+  </div>
+  <div id="cgranModal" class="modal-backdrop" onclick="if(event.target===this) closeCgranModal()">
+    <div class="modal-box" style="width:min(460px,92vw);">
+      <div class="modal-header">
+        <span>⬡ c-Granules (ERGR) Granulation</span>
+        <button onclick="closeCgranModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:12px;color:var(--muted);">Dataset: <strong id="cgranDatasetName" style="color:var(--text);"></strong></div>
+        <label style="font-size:12px;color:var(--muted);">Algorithm Mode:
+          <select id="cgranModeSelect" style="width:100%;margin-top:4px;" onchange="toggleCgranRadiusField()">
+            <option value="I-LISTEN">I-LISTEN (Conflict message split — minority protection)</option>
+            <option value="I-CM">I-CM (Synchronous conflict message repair)</option>
+            <option value="I-ADAPT">I-ADAPT (Local threshold adaptation)</option>
+            <option value="I-GUARD">I-GUARD (Interactive + conflict guard)</option>
+            <option value="I-REL">I-REL (Interactive + shell expansion)</option>
+            <option value="I-NOV">I-NOV (Interactive novelty weighting)</option>
+            <option value="HOM">HOM (Homogeneous adaptive radius)</option>
+            <option value="CD">CD (Concept-Dependent fixed radius)</option>
+            <option value="STD">STD (Standard fixed radius)</option>
+          </select>
+        </label>
+        <label id="cgranRadiusWrap" style="font-size:12px;color:var(--muted);display:none;">Radius r: <strong id="cgranRadiusVal">0.70</strong>
+          <input id="cgranRadiusRange" type="range" min="0.2" max="1.0" step="0.05" value="0.7" style="width:100%;margin-top:4px;" oninput="document.getElementById('cgranRadiusVal').textContent=parseFloat(this.value).toFixed(2)" />
+        </label>
+        <div id="cgranAdaptiveNote" style="font-size:11px;color:var(--accent);background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);border-radius:6px;padding:6px 9px;">
+          Adaptive radius — automatically computed for each object from its neighborhood and class purity (no manual radius needed).
+        </div>
+        <div id="cgranIrelWarning" style="display:none;font-size:11px;color:#fde68a;background:rgba(245,158,11,0.14);border:1px solid #f59e0b;border-radius:6px;padding:6px 9px;">
+          ⚠️ <strong>Note on I-REL:</strong> expands granules to ≥85% purity, causing aggressive reduction that can distort class balance for external classifiers (e.g. Random Forest). Works best inside <strong>ERGR Ensemble</strong>.
+        </div>
+        <label style="font-size:12px;color:var(--text);display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="cgranShared" /> Use shared per-object weights (revised followup)
+        </label>
+        <button class="primary" onclick="submitCgranModal()">Run c-Granules</button>
+      </div>
+    </div>
+  </div>
+  <div id="cgranEnsembleModal" class="modal-backdrop" onclick="if(event.target===this) closeCgranEnsembleModal()">
+    <div class="modal-box" style="width:min(480px,92vw);">
+      <div class="modal-header">
+        <span>🧠 ERGR Ensemble (AVG / PL / POSS-S / SPA)</span>
+        <button onclick="closeCgranEnsembleModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:12px;color:var(--muted);">Target dataset: <strong id="cgranEnsTargetName" style="color:var(--text);"></strong></div>
+        <label style="font-size:12px;color:var(--muted);">Mode:
+          <select id="cgranEnsModeSelect" style="width:100%;margin-top:4px;">
+            <option value="I-LISTEN">I-LISTEN (Conflict split)</option>
+            <option value="I-CM">I-CM (Message repair)</option>
+            <option value="I-ADAPT">I-ADAPT (Local adaptation)</option>
+            <option value="I-GUARD">I-GUARD</option>
+            <option value="I-REL">I-REL</option>
+            <option value="I-NOV">I-NOV</option>
+            <option value="HOM">HOM</option>
+            <option value="CD">CD</option>
+            <option value="STD">STD</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);">CSG Classifier Variant:
+          <select id="cgranEnsCsgSelect" style="width:100%;margin-top:4px;">
+            <option value="CSG">CSG (graded similarity)</option>
+            <option value="CSG-M">CSG-M (attribute stability weights)</option>
+            <option value="CSG-B">CSG-B (balanced 1/√count_c support — HOM-B, I-LISTEN-B)</option>
+            <option value="CSG-EPS">CSG-EPS (binary ε-indiscernibility)</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);">Committee size (seeds): <strong id="cgranEnsSeedsVal">50</strong>
+          <input id="cgranEnsSeedsRange" type="range" min="2" max="50" step="1" value="50" style="width:100%;margin-top:4px;" oninput="document.getElementById('cgranEnsSeedsVal').textContent=this.value" />
+        </label>
+        <label style="font-size:12px;color:var(--text);display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="cgranEnsMemory" checked /> Use stability-weighted memory
+        </label>
+        <div style="font-size:11px;color:var(--muted);">Uses an automatic 70/30 split of this dataset. Double-click the resulting model icon on Canvas to inspect all 4 aggregation rules.</div>
+        <button class="primary" onclick="submitCgranEnsembleModal()">Run ERGR Ensemble</button>
+      </div>
+    </div>
+  </div>
+  <div id="granulateModal" class="modal-backdrop" onclick="if(event.target===this) closeGranulateModal()">
+    <div class="modal-box" style="width:min(440px,92vw);">
+      <div class="modal-header">
+        <span>⬡ Granulation Options</span>
+        <button onclick="closeGranulateModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:12px;color:var(--muted);">Dataset: <strong id="granDatasetName" style="color:var(--text);"></strong></div>
+        <label style="font-size:12px;color:var(--muted);">Type:
+          <select id="granTypeSelect" style="width:100%;margin-top:4px;">
+            <option value="standard">Standard (majority class)</option>
+            <option value="cd">Concept-Dependent (preserve class distinctions)</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);">Bins (discretization intervals): <strong id="granBinsVal">5</strong>
+          <input id="granBinsRange" type="range" min="2" max="15" value="5" style="width:100%;margin-top:4px;" oninput="document.getElementById('granBinsVal').textContent=this.value" />
+        </label>
+        <button class="primary" onclick="submitGranulateModal()">Run Granulation</button>
+      </div>
+    </div>
+  </div>
+  <div id="cvModal" class="modal-backdrop" onclick="if(event.target===this) closeCvModal()">
+    <div class="modal-box" style="width:min(440px,92vw);">
+      <div class="modal-header">
+        <span>🔄 Cross-Validation Options</span>
+        <button onclick="closeCvModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:12px;color:var(--muted);">Dataset: <strong id="cvDatasetName" style="color:var(--text);"></strong></div>
+        <label style="font-size:12px;color:var(--muted);">Classifier:
+          <select id="cvClfSelect" style="width:100%;margin-top:4px;">
+            <option value="random forest">Random Forest</option>
+            <option value="csg">CSG (graded similarity)</option>
+            <option value="csg-b">CSG-B (balanced 1/√count_c)</option>
+            <option value="csg-eps">CSG-EPS (binary ε-indiscernibility)</option>
+            <option value="logistic regression">Logistic Regression</option>
+            <option value="svm">SVM</option>
+            <option value="knn">KNN</option>
+            <option value="decision tree">Decision Tree</option>
+            <option value="gradient boosting">Gradient Boosting</option>
+            <option value="naive bayes">Naive Bayes</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);">Folds (k): <strong id="cvKVal">5</strong>
+          <input id="cvKRange" type="range" min="2" max="10" value="5" style="width:100%;margin-top:4px;" oninput="document.getElementById('cvKVal').textContent=this.value" />
+        </label>
+        <button class="primary" onclick="submitCvModal()">Run Cross-Validation</button>
+      </div>
+    </div>
+  </div>
+  <div id="resultModal" class="modal-backdrop" onclick="if(event.target===this) closeResultModal()">
+    <div class="modal-box" id="resultModalBox" style="width:min(1320px,96vw);max-height:92vh;">
+      <div class="modal-header">
+        <span id="resultModalTitle">📊 Experiment Result</span>
+        <div style="display:flex;gap:6px;">
+          <button onclick="toggleResultFullscreen()" title="Toggle fullscreen">⛶ Fullscreen</button>
+          <button onclick="closeResultModal()">✕</button>
+        </div>
+      </div>
+      <div id="resultModalBody" style="overflow-y:auto;max-height:calc(92vh - 72px);"></div>
+    </div>
+  </div>
+  <div id="classifyModal" class="modal-backdrop" onclick="if(event.target===this) closeClassifyModal()">
+    <div class="modal-box" style="width:min(460px,92vw);">
+      <div class="modal-header">
+        <span>🎯 Classify (choose training set)</span>
+        <button onclick="closeClassifyModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:12px;color:var(--muted);">Test dataset: <strong id="classifyTestName" style="color:var(--text);"></strong></div>
+        <label style="font-size:12px;color:var(--muted);">Training dataset:
+          <select id="classifyTrainSelect" style="width:100%;margin-top:4px;"></select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);">Classifier:
+          <select id="classifyClfSelect" style="width:100%;margin-top:4px;">
+            <option value="random forest">Random Forest</option>
+            <option value="csg">CSG (graded similarity)</option>
+            <option value="csg-b">CSG-B (balanced 1/√count_c)</option>
+            <option value="csg-eps">CSG-EPS (binary ε-indiscernibility)</option>
+            <option value="logistic regression">Logistic Regression</option>
+            <option value="svm">SVM</option>
+            <option value="knn">KNN</option>
+            <option value="decision tree">Decision Tree</option>
+            <option value="gradient boosting">Gradient Boosting</option>
+            <option value="naive bayes">Naive Bayes</option>
+          </select>
+        </label>
+        <button class="primary" onclick="submitClassifyPair()">Run Classification</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = { datasets: [], activeId: null, selectedIds: new Set() };
+
+    function setStatus(msg) {
+      document.getElementById('statusBar').textContent = msg;
+    }
+
+    let _activeReqs = 0;
+    let _progTimer = null;
+    let _progTick = null;
+    let _progStart = 0;
+
+    const _defaultTimings = {
+      '/api/ml/benchmark': 8000,
+      '/api/ml/automl-report': 10000,
+      '/api/ml/cross-val': 5000,
+      '/api/ml/loo': 9000,
+      '/api/ml/rfe': 7000,
+      '/api/ml/noise-test': 6000,
+      '/api/ml/classify-pair': 3500,
+      '/api/ml/train-test': 3000,
+      '/api/rst/analyze': 5000,
+      'granulate': 4000,
+      'plot': 4000,
+    };
+
+    function _timingKey(path) {
+      if (path.includes('/granulate')) return 'granulate';
+      if (path.includes('/plot/')) return 'plot';
+      return path.split('?')[0];
+    }
+
+    function _getExpectedMs(key) {
+      try {
+        const saved = JSON.parse(localStorage.getItem('granula_timings') || '{}');
+        if (saved[key]) return saved[key];
+      } catch {}
+      return _defaultTimings[key] || 5000;
+    }
+
+    function _recordTiming(key, ms) {
+      try {
+        const saved = JSON.parse(localStorage.getItem('granula_timings') || '{}');
+        const prev = saved[key] || ms;
+        saved[key] = Math.round(prev * 0.6 + ms * 0.4);
+        localStorage.setItem('granula_timings', JSON.stringify(saved));
+      } catch {}
+    }
+
+    function _labelForKey(key) {
+      if (key.includes('benchmark')) return 'Running Benchmark...';
+      if (key.includes('automl')) return 'Generating AutoML Report...';
+      if (key.includes('cross-val')) return 'Running Cross-Validation...';
+      if (key.includes('loo')) return 'Running Leave-One-Out...';
+      if (key.includes('rfe')) return 'Running RFE Feature Selection...';
+      if (key.includes('noise')) return 'Running Noise Stress Test...';
+      if (key.includes('classify-pair')) return 'Classifying Dataset...';
+      if (key.includes('rst')) return 'Computing RST Analysis...';
+      if (key === 'granulate') return 'Granulating Dataset...';
+      if (key === 'plot') return 'Rendering Plot...';
+      return 'Working on calculation...';
+    }
+
+    function _beginProgress(key) {
+      _activeReqs++;
+      if (_activeReqs === 1) {
+        _progStart = Date.now();
+        const expected = _getExpectedMs(key);
+        const fill = document.getElementById('progFill');
+        const txt = document.getElementById('progText');
+        const tm = document.getElementById('progTime');
+        _progTimer = setTimeout(() => {
+          if (_activeReqs <= 0) return;
+          document.getElementById('progressBarWrap').classList.add('show');
+          txt.textContent = _labelForKey(key);
+          _progTick = setInterval(() => {
+            const elapsed = Date.now() - _progStart;
+            const pct = Math.min(96, Math.max(5, Math.round((elapsed / expected) * 100)));
+            const rem = Math.max(0.2, (expected - elapsed) / 1000);
+            fill.style.width = pct + '%';
+            tm.textContent = elapsed < expected
+              ? `${pct}% · ~${rem.toFixed(1)}s left`
+              : `${pct}% · finishing (${(elapsed / 1000).toFixed(1)}s)`;
+          }, 150);
+        }, 1500);
+      }
+    }
+
+    function _endProgress(key, elapsedMs) {
+      _recordTiming(key, elapsedMs);
+      _activeReqs = Math.max(0, _activeReqs - 1);
+      if (_activeReqs === 0) {
+        clearTimeout(_progTimer);
+        clearInterval(_progTick);
+        _progTimer = null;
+        _progTick = null;
+        const wrap = document.getElementById('progressBarWrap');
+        const fill = document.getElementById('progFill');
+        if (wrap && wrap.classList.contains('show')) {
+          fill.style.width = '100%';
+          document.getElementById('progTime').textContent = '100% · done';
+          setTimeout(() => { wrap.classList.remove('show'); fill.style.width = '0%'; }, 250);
+        }
+      }
+    }
+
+    async function api(path, opts = {}) {
+      const key = _timingKey(path);
+      const t0 = Date.now();
+      _beginProgress(key);
+      try {
+        const res = await fetch(path, opts);
+        if (!res.ok) {
+          let detail = res.statusText;
+          try { const j = await res.json(); detail = j.detail || JSON.stringify(j); } catch {}
+          throw new Error(detail);
+        }
+        return await res.json();
+      } finally {
+        _endProgress(key, Date.now() - t0);
+      }
+    }
+
+    function requireActive() {
+      if (!state.activeId && state.datasets.length) {
+        state.activeId = state.datasets[state.datasets.length - 1].id;
+      }
+      if (!state.activeId) throw new Error('Najpierw załaduj zbiór danych.');
+      return state.activeId;
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-body section').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        if (btn.dataset.tab === 'history') refreshHistoryLogs();
+        if (btn.dataset.tab === 'ergrstudy') loadErgrStudy();
+        if (btn.dataset.tab === 'table' && state.activeId) loadDatasetDetail(state.activeId);
+      });
+    });
+
+    const GRAN_GUIDES = {
+      'STD': '<strong>STD (Standard Fixed-Radius)</strong><br>Picks a random uncovered object as center and groups all neighbors that agree on at least <code>ceil(r·d)</code> attributes (within <code>ε=0.15</code>), regardless of class. The majority class becomes the granule label. Uses a single manual radius <code>r</code>.',
+      'CD': '<strong>CD (Concept-Dependent Fixed-Radius)</strong><br>Like STD, but only includes neighbors with the <strong>same decision class</strong> as the center. Every granule is guaranteed class-pure, using one manual radius <code>r</code> for the whole dataset.',
+      'HOM': '<strong>HOM (Homogeneous Adaptive-Radius)</strong><br>No manual radius needed! For each object <code>i</code>, it finds the closest object of a <em>different</em> class (<code>kc</code>) and includes all neighbors strictly closer than <code>kc</code>. Every granule is automatically 100% pure with a local radius adapted to each point.',
+      'I-NOV': '<strong>I-NOV (Interactive Novelty Weighting)</strong><br>Starts from a <code>HOM</code> granule, then reduces the weight of already-covered members to <strong>20%</strong> when computing the prototype center. This pulls new prototypes toward fresh, unexplored regions of the space.',
+      'I-REL': '<strong>I-REL (Interactive Shell Expansion)</strong><br>Expands a <code>HOM</code> granule outward to the largest ball with <strong>≥85% class purity</strong> when enough fresh objects can be absorbed. Achieves very high reduction, so it works best inside <strong>ERGR Ensemble</strong> rather than external classifiers like Random Forest.',
+      'I-GUARD': '<strong>I-GUARD (Interactive Conflict Guard)</strong><br>Extends <code>I-NOV</code> with a reasoning guard: compares 4 candidate centers against the top-5 closest opposing-class witnesses. If the shifted centroid drifts too close to another class, it snaps back to a safer position.',
+      'I-ADAPT': '<strong>I-ADAPT (Local Threshold Adaptation)</strong><br>Tests stepping the indiscernibility threshold down by 1 (<code>hk[i]-1</code>) when <code>hk[i]&gt;1</code>, local purity ≥85%, enough fresh objects are gained, and granule size ≤3× original.',
+      'I-CM': '<strong>I-CM (Synchronous Conflict Messages)</strong><br>After building the initial reflection, each granule reads the 3 nearest opposing sender prototypes (immutable snapshot) and repairs its center if conflict margin <code>own-opp &lt; 0.025</code>.',
+      'I-LISTEN': '<strong>I-LISTEN (Minority Conflict Split)</strong><br>Receives conflict messages from up to 3 opposing sender prototypes + 5 opposing training objects. For minority concepts (<code>freq &lt; n/k</code>) with <code>|fresh| ≥ 3</code> and mixed conflict margin (<code>&lt; 0.025</code>), splits into separate <em>retain</em> and <em>split</em> granules.',
+      'CSG': '<strong>CSG — Classifier based on Simple Granules of Knowledge</strong><br>A similarity-based, non-parametric classifier operating directly on a granular reflection (prototypes) instead of fitting a global boundary like SVM or Random Forest. For each query object <code>x</code>:<br>1) Computes similarity to every prototype <code>z</code>.<br>2) Selects the <code>k_n = min(9, |Z|)</code> most similar prototypes.<br>3) Aggregates weighted votes into class supports.<br><br><strong>Variants:</strong><br>• <strong>CSG-EPS</strong> — binary ε-indiscernibility similarity<br>• <strong>CSG</strong> — graded similarity (ε-match + L1 term)<br>• <strong>CSG-M</strong> — adds local attribute stability weights<br>• <strong>CSG-B</strong> — divides class support by <code>√count_c</code> and renormalizes',
+      'BAL': '<strong>HOM-B / CD-B / STD-B (Balanced CSG-B)</strong><br>Combines any granulation (<code>HOM</code>, <code>CD</code>, or <code>STD</code>) with the <code>CSG-B</code> decision-support correction: divides each class support by <code>√count_c</code> (number of prototypes for class <code>c</code>) and renormalizes. Consistently boosts Balanced Accuracy on imbalanced datasets across all three families.',
+      'CD_INT': '<strong>CD+LISTEN / CD+CM (Fixed-Radius Interactive)</strong><br>Adapts the interactive message-passing mechanisms from <code>HOM</code> directly to pure fixed-radius <code>CD</code> granules:<br>• <strong>CD+CM</strong> — repairs representatives when opposing prototypes are too close (<code>margin &lt; 0.025</code>).<br>• <strong>CD+LISTEN</strong> — splits minority-class <code>fresh</code> sets into disjoint <em>retain</em> and <em>split</em> granules while keeping 100% purity.',
+      'HYB': '<strong>CD/STD + NOV / GUARD</strong><br>Applies the exact same interactive mechanisms (<code>NOV</code> novelty weighting and <code>GUARD</code> witness repair) directly on top of fixed-radius <code>CD</code> or <code>STD</code> neighborhoods, letting you measure the pure effect of interactivity.',
+      'ENS': '<strong>ERGR Ensemble (AVG / PL / POSS-S / SPA)</strong><br>Builds a committee of multiple random-order granule reflections (e.g. 50 seeds) and aggregates their similarity predictions via:<br>• <strong>AVG</strong> — mean class probability<br>• <strong>PL</strong> — plurality / majority vote<br>• <strong>POSS-S</strong> — sum of normalized possibilities<br>• <strong>SPA</strong> — leave-one-out meta-CSG support adjustment'
+    };
+
+    const GRAN_LEGENDS = {
+      'STD': '<code>r</code> = radius (0–1) · <code>d</code> = number of attributes · <code>ε</code> = tolerance threshold (0.15) · <code>ceil(r·d)</code> = min matching attributes.',
+      'CD': '<code>r</code> = radius (0–1) · <code>d</code> = attributes · <code>ε</code> = tolerance (0.15).',
+      'HOM': '<code>i</code> = center object · <code>kc</code> = max matching attributes with any opposing-class object.',
+      'I-NOV': '<code>HOM</code> = homogeneous base granule · <code>20%</code> = reduced weight (<code>γ=0.20</code>) for already-covered members.',
+      'I-REL': '<code>HOM</code> = homogeneous base · <code>≥85%</code> = minimum shell purity threshold.',
+      'I-GUARD': '<code>I-NOV</code> = novelty-weighted granule · top-5 witnesses = closest opposing-class training objects.',
+      'I-ADAPT': '<code>hk[i]</code> = object <code>i</code> homogeneous threshold · <code>≤3×</code> = max granule size multiplier.',
+      'I-CM': '<code>own</code> = similarity to own representative · <code>opp</code> = max similarity to opposing sender/witness.',
+      'I-LISTEN': '<code>freq</code> = class frequency · <code>n</code> = train rows · <code>k</code> = number of classes · <code>|fresh|</code> = newly covered objects · <code>margin</code> = <code>own - opp</code>.',
+      'CSG': '<code>x</code> = query object · <code>z</code> = granule prototype · <code>|Z|</code> = total prototypes · <code>k_n</code> = nearest prototypes (max 9) · <code>ε</code> = tolerance (0.15) · <code>count_c</code> = prototypes in class <code>c</code>.',
+      'BAL': '<code>count_c</code> = number of prototypes assigned to class <code>c</code> · <code>√count_c</code> = square-root balancing factor.',
+      'CD_INT': '<code>CD</code> = concept-dependent granule · <code>fresh</code> = newly covered objects · <code>margin</code> = <code>own - opp</code>.',
+      'HYB': '<code>NOV</code> = novelty weighting (0.20) · <code>GUARD</code> = conflict witness repair.',
+      'ENS': '<code>AVG</code> = mean probability · <code>PL</code> = plurality vote · <code>POSS-S</code> = possibility sum · <code>SPA</code> = Surprisingly Popular Algorithm.'
+    };
+
+    function showGranGuide(key) {
+      const box = document.getElementById('granGuideBox');
+      if (!box) return;
+      const body = GRAN_GUIDES[key] || '';
+      const leg = GRAN_LEGENDS[key];
+      box.innerHTML = leg
+        ? `${body}<div style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--border);font-size:11px;color:var(--muted);"><strong>Legend:</strong> ${leg}</div>`
+        : body;
+    }
+
+    async function loadErgrStudy() {
+      const el = document.getElementById('ergrStudyContent');
+      try {
+        const res = await fetch('/static/ergr_study_results.json');
+        if (!res.ok) {
+          el.innerHTML = '<div class="res-note">Study results are still being computed or not generated yet. Please check back in a moment.</div>';
+          return;
+        }
+        const d = await res.json();
+        const best = d.summary.slice().sort((a, b) => b.mean_bal_acc - a.mean_bal_acc)[0];
+        window._ergrDatasets = d.per_dataset || [];
+        let html = `<div class="ctx-banner">
+          <button style="padding:3px 9px;font-size:12px;" onclick="showErgrDatasetsList()">📂 Datasets: <strong>${d.n_datasets}</strong> (show list)</button>
+          <span><strong>Classifiers:</strong> CSG-M (default) &amp; CSG-B (<code>-B</code> variants, 1/√count_c)</span>
+          <span><strong>Aggregation:</strong> AVG (mean probability)</span>
+          <span><strong>Iterations:</strong> ${d.n_seeds} seeds per ensemble</span>
+          <span><strong>Fixed radius (STD/CD):</strong> r = ${d.fixed_radius}</span>
+          <span><strong>Generated:</strong> ${d.generated_at}</span>
+          <span class="ctx-help">Precomputed one-time reference study comparing each base method (HOM, STD, CD) against its interactive variants (+NOV, +GUARD, +CM, +LISTEN, CSG-B) across all datasets.</span>
+        </div>`;
+        html += `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Best Overall</span><span class="kpi-val">${best.variant}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Mean Bal. Acc</span><span class="kpi-val">${fmtPct(best.mean_bal_acc)}</span></div>
+          <div class="kpi-card warn"><span class="kpi-label">Mean Reduction</span><span class="kpi-val">${best.mean_red_pct}%</span></div>
+        </div>`;
+        const cb = '?v=' + Date.now();
+        html += `<div class="res-subtitle">Collective Comparison (All ${d.summary.length} Methods)</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ergr_collective.png${cb}" />`;
+        html += `<div class="res-subtitle">Iteration-by-Iteration Convergence (t = 1..${d.n_seeds}, mean across ${d.n_datasets} real datasets)</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ergr_iterations.png${cb}" />`;
+        html += `<div class="res-subtitle">Series 1: HOM vs Interactive Variants</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ergr_series_hom.png${cb}" />`;
+        html += `<div class="res-subtitle">Series 2: STD vs Interactive Variants (r=${d.fixed_radius})</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ergr_series_std.png${cb}" />`;
+        html += `<div class="res-subtitle">Series 3: CD vs Interactive Variants (r=${d.fixed_radius})</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ergr_series_cd.png${cb}" />`;
+        html += `<div class="res-subtitle">Summary Table</div><table><thead><tr><th>Variant</th><th>Mean Acc</th><th>Mean Bal. Acc</th><th>Mean Reduction (%)</th></tr></thead><tbody>`;
+        d.summary.forEach(s => {
+          html += `<tr><td><strong>${s.variant === best.variant ? '🥇 ' : ''}${s.variant}</strong></td><td>${fmtPct(s.mean_acc)}</td><td>${fmtPct(s.mean_bal_acc)}</td><td>${s.mean_red_pct}%</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        el.innerHTML = html;
+      } catch (e) {
+        el.innerHTML = `<div class="res-note">Could not load ERGR study: ${e.message}</div>`;
+      }
+    }
+
+    function showErgrDatasetsList() {
+      const list = window._ergrDatasets || [];
+      let html = `<table><thead><tr><th>#</th><th>Dataset</th><th>Rows (capped)</th><th>Features</th><th>Classes</th></tr></thead><tbody>`;
+      list.forEach((ds, i) => {
+        html += `<tr><td>${i + 1}</td><td><strong>${ds.dataset}</strong></td><td>${ds.rows}</td><td>${ds.features}</td><td>${ds.classes}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      openResultModal(`📂 ERGR Study Datasets (${list.length})`, html);
+    }
+
+    function toggleAI() {
+      document.getElementById('aiDrawer').classList.toggle('hidden');
+    }
+
+    let allDataFiles = [];
+
+    let splitTargetId = null;
+    function openSplitModal(dsId = null) {
+      try {
+        splitTargetId = dsId || requireActive();
+      } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === splitTargetId);
+      document.getElementById('splitDatasetName').textContent = ds ? `#${ds.id} ${ds.name} (${ds.rows} rows)` : `#${splitTargetId}`;
+      document.getElementById('splitRange').value = 70;
+      updateSplitPreview();
+      document.getElementById('splitModal').classList.add('open');
+      setTimeout(() => document.getElementById('splitRange').focus(), 30);
+    }
+    function closeSplitModal() {
+      document.getElementById('splitModal').classList.remove('open');
+    }
+    function updateSplitPreview() {
+      const trPct = parseInt(document.getElementById('splitRange').value);
+      const tePct = 100 - trPct;
+      const ds = state.datasets.find(d => d.id === splitTargetId);
+      if (ds && ds.rows) {
+        const trRows = Math.round(ds.rows * trPct / 100);
+        const teRows = ds.rows - trRows;
+        document.getElementById('splitPreview').textContent = `Train: ${trPct}% (${trRows} rows)  ·  Test: ${tePct}% (${teRows} rows)`;
+      } else {
+        document.getElementById('splitPreview').textContent = `Train: ${trPct}%  ·  Test: ${tePct}%`;
+      }
+    }
+    async function submitSplitModal() {
+      const trPct = parseInt(document.getElementById('splitRange').value);
+      const testSize = +(1 - trPct / 100).toFixed(2);
+      closeSplitModal();
+      try {
+        await api(`/api/datasets/${splitTargetId}/split`, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ test_size: testSize })
+        });
+        await refreshDatasets();
+        setStatus(`Split dataset #${splitTargetId} (${trPct}/${100 - trPct}).`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    let granTargetId = null;
+    function toggleCgranRadiusField() {
+      const mode = document.getElementById('cgranModeSelect').value;
+      const usesRadius = (mode === 'STD' || mode === 'CD');
+      document.getElementById('cgranRadiusWrap').style.display = usesRadius ? 'block' : 'none';
+      document.getElementById('cgranAdaptiveNote').style.display = usesRadius ? 'none' : 'block';
+      document.getElementById('cgranIrelWarning').style.display = (mode === 'I-REL') ? 'block' : 'none';
+    }
+    let cgranTargetId = null;
+    function openCgranModal(dsId = null) {
+      try { cgranTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === cgranTargetId);
+      document.getElementById('cgranDatasetName').textContent = ds ? `#${ds.id} ${ds.name}` : `#${cgranTargetId}`;
+      toggleCgranRadiusField();
+      document.getElementById('cgranModal').classList.add('open');
+    }
+    function closeCgranModal() { document.getElementById('cgranModal').classList.remove('open'); }
+    async function submitCgranModal() {
+      const mode = document.getElementById('cgranModeSelect').value;
+      const radius = parseFloat(document.getElementById('cgranRadiusRange').value);
+      const shared = document.getElementById('cgranShared').checked;
+      closeCgranModal();
+      try {
+        setStatus(`Running c-Granules (${mode})...`);
+        const r = await api('/api/cgran/granulate', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ dataset_id: cgranTargetId, mode, radius, shared })
+        });
+        state.activeId = r.dataset.id;
+        await refreshDatasets();
+        setStatus(`c-Granules ${mode}: ${r.measures.n_proto} prototypes, reduction ${(r.measures.reduction*100).toFixed(1)}%, purity ${(r.measures.purity*100).toFixed(1)}%`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    let cgranEnsTargetId = null;
+    function openCgranEnsembleModal(dsId = null) {
+      try { cgranEnsTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === cgranEnsTargetId);
+      document.getElementById('cgranEnsTargetName').textContent = ds ? `#${ds.id} ${ds.name}` : `#${cgranEnsTargetId}`;
+      document.getElementById('cgranEnsembleModal').classList.add('open');
+    }
+    function closeCgranEnsembleModal() { document.getElementById('cgranEnsembleModal').classList.remove('open'); }
+    async function submitCgranEnsembleModal() {
+      const mode = document.getElementById('cgranEnsModeSelect').value;
+      const n_seeds = parseInt(document.getElementById('cgranEnsSeedsRange').value);
+      const memory = document.getElementById('cgranEnsMemory').checked;
+      const csg_variant = document.getElementById('cgranEnsCsgSelect').value;
+      closeCgranEnsembleModal();
+      try {
+        setStatus(`Running ERGR-${mode} [${csg_variant}] (${n_seeds} seeds)...`);
+        const r = await api('/api/cgran/ensemble', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ train_dataset_id: cgranEnsTargetId, mode, n_seeds, memory, csg_variant })
+        });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`ERGR-${mode} done: best ${r.best_rule} (${fmtPct(r.accuracy)}) — double-click icon to inspect ensemble`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runCgranInteractivityStudy(dsId = null) {
+      let id;
+      try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      try {
+        setStatus('Running Interactivity Study (HOM, CD, STD vs +NOV / +GUARD)...');
+        const r = await api('/api/cgran/interactivity-study', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ train_dataset_id: id, n_seeds: 5, memory: true })
+        });
+        let html = `<div class="ctx-banner">
+          <span><strong>Dataset:</strong> ${r.dataset} (70/30 split)</span>
+          <span><strong>Committee:</strong> ${r.n_seeds} seeds per variant</span>
+          <span class="ctx-help">Compares each base granulation (HOM, CD, STD) directly against its interactive variants (+NOV novelty weighting, +GUARD conflict witness repair) on Ensemble Balanced Accuracy, Reduction (%), and Combined Score (BalAcc × Red).</span>
+        </div>`;
+        html += `<div class="res-subtitle">1. HOM Base vs Interactive Variants (I-NOV, I-GUARD)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.hom}" />`;
+        html += `<div class="res-subtitle">2. CD Base vs CD+NOV / CD+GUARD Across Radii</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.cd}" />`;
+        html += `<div class="res-subtitle">3. STD Base vs STD+NOV / STD+GUARD Across Radii</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.std}" />`;
+        openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${r.dataset}`, html);
+        setStatus('Interactivity Study complete.');
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runCgranRadiusSweep(dsId = null) {
+      let id;
+      try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      try {
+        setStatus('Running radius & method sweep (Balanced Accuracy, Reduction, Combined)...');
+        const r = await api('/api/cgran/radius-sweep', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ train_dataset_id: id, memory: true })
+        });
+        let html = `<div class="ctx-banner">
+          <span><strong>Dataset:</strong> ${r.dataset} (70/30 split)</span>
+          <span><strong>Methods:</strong> STD vs CD (fixed-radius)</span>
+          <span><strong>Radii:</strong> 0.20, 0.35, 0.50, 0.65, 0.80, 0.95</span>
+          <span class="ctx-help">Combined Score = Balanced Accuracy × Reduction rate — rewards methods that keep high accuracy while compressing the most objects.</span>
+        </div>`;
+        html += `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Best Combined</span><span class="kpi-val" style="font-size:15px;">${r.best_combined.mode} (r=${r.best_combined.radius})</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Best Bal. Acc</span><span class="kpi-val">${fmtPct(r.best_balanced.balanced_accuracy)}</span></div>
+          <div class="kpi-card warn"><span class="kpi-label">Max Reduction</span><span class="kpi-val">${r.best_reduction.reduction_pct}%</span></div>
+        </div>`;
+        html += `<img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plot_png}" />`;
+        html += `<table><thead><tr><th>#</th><th>Mode</th><th>Radius</th><th>Balanced Acc</th><th>Reduction (%)</th><th>Combined (BalAcc×Red)</th><th>Protos</th></tr></thead><tbody>`;
+        r.rows.forEach((row, i) => {
+          html += `<tr><td>${i===0?'🥇 ':''}${i+1}</td><td><strong>${row.mode}</strong></td><td>${row.radius}</td><td>${fmtPct(row.balanced_accuracy)}</td><td>${row.reduction_pct}%</td><td><strong>${row.combined.toFixed(4)}</strong></td><td>${row.n_proto}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        openResultModal(`📈 Radius & Method Sweep — ${r.dataset}`, html);
+        setStatus(`Sweep done: best combined ${r.best_combined.mode} (r=${r.best_combined.radius}, score=${r.best_combined.combined})`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runCgranCompareAll(dsId = null) {
+      let id;
+      try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      try {
+        setStatus('Comparing all 6 granulation methods (STD, CD, HOM, I-NOV, I-REL, I-GUARD)...');
+        const r = await api('/api/cgran/compare-all', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ train_dataset_id: id, n_seeds: 50, radius: 0.7, memory: true })
+        });
+        let html = `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Best Method</span><span class="kpi-val">${r.best_mode}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Best Accuracy</span><span class="kpi-val">${fmtPct(r.best_accuracy)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Methods</span><span class="kpi-val">${r.rows.length}</span></div>
+        </div>`;
+        html += `<img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plot_png}" />`;
+        if (r.iter_compare_png) {
+          html += `<div class="res-subtitle">Iteration-by-Iteration: Random Granules (dashed) vs Interactive Ensembles (solid)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.iter_compare_png}" />`;
+        }
+        if (r.cd_hybrid_png) {
+          html += `<div class="res-subtitle">CD Ensemble vs CD + Interactive Hybrids (50/50 Probability Fusion)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.cd_hybrid_png}" />`;
+        }
+        html += `<table><thead><tr><th>Mode</th><th>AVG</th><th>PL</th><th>POSS-S</th><th>SPA</th><th>Reduction</th><th>Purity</th><th>Protos</th><th>ms</th></tr></thead><tbody>`;
+        r.rows.forEach(row => {
+          const star = row.mode === r.best_mode ? '🥇 ' : '';
+          html += `<tr><td><strong>${star}${row.mode}</strong></td><td>${fmtPct(row.AVG)}</td><td>${fmtPct(row.PL)}</td><td>${fmtPct(row.POSS_S)}</td><td>${fmtPct(row.SPA)}</td><td>${row.reduction_pct}%</td><td>${row.purity_pct}%</td><td>${row.n_proto}</td><td>${row.time_ms}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        openResultModal(`📊 Compare granulation methods — ${r.dataset}`, html);
+        setStatus(`Compare all done: best ${r.best_mode} (${fmtPct(r.best_accuracy)})`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    function openGranulateModal(dsId = null, defaultType = 'standard') {
+      try { granTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === granTargetId);
+      document.getElementById('granDatasetName').textContent = ds ? `#${ds.id} ${ds.name}` : `#${granTargetId}`;
+      document.getElementById('granTypeSelect').value = defaultType;
+      document.getElementById('granBinsRange').value = 5;
+      document.getElementById('granBinsVal').textContent = '5';
+      document.getElementById('granulateModal').classList.add('open');
+    }
+    function closeGranulateModal() { document.getElementById('granulateModal').classList.remove('open'); }
+    async function submitGranulateModal() {
+      const gran_type = document.getElementById('granTypeSelect').value;
+      const bins = parseInt(document.getElementById('granBinsRange').value);
+      closeGranulateModal();
+      try {
+        const r = await api(`/api/datasets/${granTargetId}/granulate`, {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ gran_type, bins })
+        });
+        state.activeId = r.dataset.id;
+        await refreshDatasets();
+        setStatus(`Granulation (${gran_type}, bins=${bins}): reduced by ${r.reduction_pct}%.`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    let cvTargetId = null;
+    function openCvModal(dsId = null) {
+      try { cvTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === cvTargetId);
+      document.getElementById('cvDatasetName').textContent = ds ? `#${ds.id} ${ds.name}` : `#${cvTargetId}`;
+      document.getElementById('cvKRange').value = 5;
+      document.getElementById('cvKVal').textContent = '5';
+      document.getElementById('cvModal').classList.add('open');
+    }
+    function closeCvModal() { document.getElementById('cvModal').classList.remove('open'); }
+    async function submitCvModal() {
+      const clf_name = document.getElementById('cvClfSelect').value;
+      const k = parseInt(document.getElementById('cvKRange').value);
+      closeCvModal();
+      try {
+        setStatus(`Running ${k}-fold CV (${clf_name})...`);
+        const r = await api('/api/ml/cross-val', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ dataset_id: cvTargetId, clf_name, k })
+        });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`CV done: mean_accuracy=${r.mean_accuracy} (double-click icon to view results)`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    function compareSelectedModels() {
+      const models = state.datasets.filter(d => state.selectedIds.has(d.id) && d.kind === 'model' && d.metrics);
+      if (models.length < 2) { setStatus('Select at least 2 model nodes to compare.'); return; }
+      const rows = models.map(m => ({
+        name: `#${m.id} ${m.name}`,
+        acc: m.metrics.accuracy ?? m.metrics.mean_accuracy ?? 0,
+        f1: m.metrics.f1_weighted ?? m.metrics.mean_f1 ?? 0,
+        dataset: m.metrics.dataset || '-'
+      })).sort((a, b) => b.acc - a.acc);
+      const medals = ['🥇', '🥈', '🥉'];
+      let html = `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Winner</span><span class="kpi-val" style="font-size:15px;">${rows[0].name}</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Best Accuracy</span><span class="kpi-val">${fmtPct(rows[0].acc)}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Compared</span><span class="kpi-val">${rows.length}</span></div>
+      </div><table><thead><tr><th>#</th><th>Model</th><th>Dataset</th><th>Accuracy</th><th></th><th>F1</th></tr></thead><tbody>`;
+      rows.forEach((r, i) => {
+        const pct = Math.max(0, Math.min(100, r.acc * 100));
+        html += `<tr><td>${medals[i] || (i + 1)}</td><td><strong>${r.name}</strong></td><td>${r.dataset}</td><td>${fmtPct(r.acc)}</td><td><div class="bar-track"><div class="bar-fill ${i === 0 ? 'ok' : ''}" style="width:${pct}%"></div></div></td><td>${fmtPct(r.f1)}</td></tr>`;
+      });
+      html += '</tbody></table>';
+      openResultModal(`📊 Model Comparison (${rows.length})`, html);
+    }
+
+    let _winZ = 9500;
+    let _winCount = 0;
+
+    function toggleResultFullscreen() {
+      document.getElementById('resultModalBox').classList.toggle('fullscreen');
+    }
+
+    function openResultModal(title, html) {
+      const win = document.createElement('div');
+      win.className = 'float-win';
+      const offset = (_winCount % 8) * 28;
+      _winCount++;
+      win.style.left = Math.min(window.innerWidth - 420, 60 + offset) + 'px';
+      win.style.top = Math.min(window.innerHeight - 280, 56 + offset) + 'px';
+      win.style.zIndex = ++_winZ;
+
+      const hdr = document.createElement('div');
+      hdr.className = 'float-win-header';
+      const titleEl = document.createElement('span');
+      titleEl.textContent = title;
+      const btns = document.createElement('div');
+      btns.style.display = 'flex';
+      btns.style.gap = '6px';
+
+      const fsBtn = document.createElement('button');
+      fsBtn.textContent = '⛶';
+      fsBtn.title = 'Toggle fullscreen';
+      fsBtn.onclick = (e) => { e.stopPropagation(); win.classList.toggle('fullscreen'); };
+
+      const closeBtn = document.createElement('button');
+      closeBtn.textContent = '✕';
+      closeBtn.title = 'Close window';
+      closeBtn.onclick = (e) => { e.stopPropagation(); win.remove(); };
+
+      btns.appendChild(fsBtn);
+      btns.appendChild(closeBtn);
+      hdr.appendChild(titleEl);
+      hdr.appendChild(btns);
+
+      const body = document.createElement('div');
+      body.className = 'float-win-body';
+      body.innerHTML = html;
+
+      win.appendChild(hdr);
+      win.appendChild(body);
+      document.body.appendChild(win);
+
+      // Bring to front on click
+      win.addEventListener('mousedown', () => { win.style.zIndex = ++_winZ; });
+
+      // Drag window by header
+      hdr.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON' || win.classList.contains('fullscreen')) return;
+        let ox = e.clientX - win.offsetLeft;
+        let oy = e.clientY - win.offsetTop;
+        const move = (ev) => {
+          win.style.left = Math.max(0, Math.min(window.innerWidth - 120, ev.clientX - ox)) + 'px';
+          win.style.top = Math.max(0, Math.min(window.innerHeight - 48, ev.clientY - oy)) + 'px';
+        };
+        const up = () => {
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', up);
+        };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', up);
+      });
+    }
+
+    function closeResultModal() {
+      document.querySelectorAll('.float-win').forEach(w => w.remove());
+    }
+
+    let classifyTestId = null;
+    function openClassifyModal(testId) {
+      classifyTestId = testId;
+      const testDs = state.datasets.find(d => d.id === testId);
+      document.getElementById('classifyTestName').textContent = testDs ? `#${testDs.id} ${testDs.name}` : `#${testId}`;
+      const sel = document.getElementById('classifyTrainSelect');
+      sel.innerHTML = '';
+      const candidates = state.datasets.filter(d => d.kind !== 'model');
+
+      // Helper mirroring backend lineage integrity checks
+      function _lineage(id) {
+        const path = [], seen = new Set();
+        let cur = id;
+        while (cur != null && !seen.has(cur)) {
+          const node = state.datasets.find(x => x.id === cur);
+          if (!node) break;
+          path.push(cur); seen.add(cur);
+          cur = node.parent_id;
+        }
+        return path;
+      }
+      function _fromOppositeSplitBranches(a, b) {
+        const la = _lineage(a), lb = _lineage(b), sb = new Set(lb);
+        for (const nid of la) {
+          if (sb.has(nid)) {
+            const ia = la.indexOf(nid), ib = lb.indexOf(nid);
+            if (ia > 0 && ib > 0) {
+              const ca = state.datasets.find(x => x.id === la[ia - 1]);
+              const cb = state.datasets.find(x => x.id === lb[ib - 1]);
+              if (ca && cb && ca.id !== cb.id && ca.kind === 'split' && cb.kind === 'split') return true;
+            }
+            return false;
+          }
+        }
+        return false;
+      }
+      function _violatesIntegrity(trainId, tId) {
+        if (trainId === tId) return true;
+        const trNode = state.datasets.find(x => x.id === trainId);
+        const teNode = state.datasets.find(x => x.id === tId);
+        if (trNode && teNode && trNode.content_hash && trNode.content_hash === teNode.content_hash) return true;
+        const la = _lineage(trainId), lb = _lineage(tId);
+        if (la.includes(tId) || lb.includes(trainId)) return true;
+        if (la.length && lb.length && la[la.length - 1] === lb[lb.length - 1]) {
+          return !_fromOppositeSplitBranches(trainId, tId);
+        }
+        return false;
+      }
+
+      // Smart matching: never recommend a dataset that violates integrity
+      let bestTrainId = null;
+      if (testDs) {
+        const testBase = testDs.name.toLowerCase().replace(/(_test|_tst|test)$/, '');
+        let bestScore = -1;
+        candidates.forEach(d => {
+          if (_violatesIntegrity(d.id, testId)) return;
+          let score = 0;
+          const nm = d.name.toLowerCase();
+          if (nm.includes('train') || nm.includes('trn')) score += 10;
+          if (testBase && nm.startsWith(testBase)) score += 15;
+          if (testDs.parent_id && d.parent_id === testDs.parent_id) score += 12;
+          if (d.cols === testDs.cols) score += 8;
+          if (d.rows >= testDs.rows) score += 3;
+          if (score > bestScore) { bestScore = score; bestTrainId = d.id; }
+        });
+      }
+
+      candidates.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        const bad = _violatesIntegrity(d.id, testId);
+        const tag = d.id === bestTrainId ? ' ★ recommended' : (bad ? ' ⚠️ integrity risk' : '');
+        opt.textContent = `#${d.id} ${d.name} (${d.rows}×${d.cols})${tag}`;
+        if (d.id === bestTrainId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      document.getElementById('classifyModal').classList.add('open');
+    }
+    function closeClassifyModal() {
+      document.getElementById('classifyModal').classList.remove('open');
+    }
+    async function submitClassifyPair() {
+      const trainId = parseInt(document.getElementById('classifyTrainSelect').value);
+      const clf = document.getElementById('classifyClfSelect').value;
+      closeClassifyModal();
+      try {
+        setStatus(`Classifying #${trainId} → #${classifyTestId} (${clf})...`);
+        const r = await api('/api/ml/classify-pair', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ train_dataset_id: trainId, test_dataset_id: classifyTestId, clf_name: clf })
+        });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`Classify done: accuracy=${r.accuracy} (double-click icon to view results)`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    function openDataModal() {
+      document.getElementById('dataModal').classList.add('open');
+      document.getElementById('dataSearch').value = '';
+      renderDataModal(allDataFiles);
+      setTimeout(() => document.getElementById('dataSearch').focus(), 50);
+    }
+
+    function closeDataModal() {
+      document.getElementById('dataModal').classList.remove('open');
+    }
+
+    function filterDataModal() {
+      const q = document.getElementById('dataSearch').value.trim().toLowerCase();
+      renderDataModal(allDataFiles.filter(f => f.toLowerCase().includes(q)));
+    }
+
+    function renderDataModal(files) {
+      const el = document.getElementById('dataModalList');
+      el.innerHTML = '';
+      files.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'list-item';
+        div.innerHTML = `<span>${f}</span><span class="badge">load</span>`;
+        div.onclick = async () => { closeDataModal(); await loadFile(f); };
+        el.appendChild(div);
+      });
+    }
+
+    async function refreshDataFiles() {
+      const d = await api('/api/data-files');
+      allDataFiles = d.files;
+      const el = document.getElementById('dataFilesList');
+      el.innerHTML = '';
+      d.files.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'list-item';
+        div.innerHTML = `<span>${f}</span><span class="badge">load</span>`;
+        div.onclick = () => loadFile(f);
+        el.appendChild(div);
+      });
+    }
+
+    async function refreshDatasets() {
+      const d = await api('/api/datasets');
+      state.datasets = d.datasets;
+      if (!state.activeId && state.datasets.length) state.activeId = state.datasets[state.datasets.length - 1].id;
+      const el = document.getElementById('loadedList');
+      el.innerHTML = '';
+      state.datasets.forEach(ds => {
+        const div = document.createElement('div');
+        div.className = 'list-item' + (ds.id === state.activeId ? ' active' : '');
+        div.innerHTML = `<span>#${ds.id} ${ds.name}</span><span class="badge">${ds.rows}×${ds.cols}</span>`;
+        div.onclick = () => { state.activeId = ds.id; refreshDatasets(); loadDatasetDetail(ds.id); };
+        el.appendChild(div);
+      });
+      renderIntegritySummary();
+      renderCanvas();
+    }
+
+    function hideCtxMenu() {
+      document.getElementById('ctxMenu').style.display = 'none';
+    }
+    window.addEventListener('click', hideCtxMenu);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        hideCtxMenu();
+        return;
+      }
+      if (e.key === 'Enter' && document.getElementById('splitModal').classList.contains('open')) {
+        e.preventDefault();
+        submitSplitModal();
+        return;
+      }
+      if (e.key === 'Delete' && (state.selectedIds.size > 0 || state.activeId)) {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        e.preventDefault();
+        if (state.selectedIds.size > 1) deleteSelectedNodes();
+        else opDelete(state.activeId || Array.from(state.selectedIds)[0]);
+      }
+    });
+
+    function _buildCtxItems(container, items) {
+      items.forEach(item => {
+        if (item === 'sep') {
+          const sep = document.createElement('div');
+          sep.className = 'ctx-sep';
+          container.appendChild(sep);
+          return;
+        }
+        const div = document.createElement('div');
+        if (Array.isArray(item.children)) {
+          div.className = 'ctx-item has-sub';
+          div.innerHTML = `<span>${item.label}</span><span style="opacity:0.7;">▸</span>`;
+          const sub = document.createElement('div');
+          sub.className = 'ctx-sub';
+          _buildCtxItems(sub, item.children);
+          div.appendChild(sub);
+        } else {
+          div.className = 'ctx-item' + (item.danger ? ' danger' : '');
+          div.textContent = item.label;
+          div.onclick = (ev) => { ev.stopPropagation(); hideCtxMenu(); item.action(); };
+        }
+        container.appendChild(div);
+      });
+    }
+
+    function showCtxMenu(e, items) {
+      e.preventDefault();
+      e.stopPropagation();
+      const menu = document.getElementById('ctxMenu');
+      menu.innerHTML = '';
+      _buildCtxItems(menu, items);
+      menu.style.display = 'block';
+      const mx = Math.min(e.clientX, window.innerWidth - 230);
+      const my = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 10);
+      menu.style.left = Math.max(8, mx) + 'px';
+      menu.style.top = Math.max(8, my) + 'px';
+    }
+
+    let canvasZoom = 1;
+
+    function zoomCanvas(delta) {
+      canvasZoom = Math.max(0.4, Math.min(2.0, +(canvasZoom + delta).toFixed(2)));
+      const area = document.getElementById('canvasArea');
+      area.style.transform = `scale(${canvasZoom})`;
+      document.getElementById('zoomLabel').textContent = Math.round(canvasZoom * 100) + '%';
+    }
+
+    function resetCanvasView() {
+      canvasZoom = 1;
+      const area = document.getElementById('canvasArea');
+      area.style.transform = 'scale(1)';
+      document.getElementById('zoomLabel').textContent = '100%';
+      const vp = document.getElementById('canvasViewport');
+      if (vp) { vp.scrollLeft = 0; vp.scrollTop = 0; }
+    }
+
+    async function autoLayoutCanvas() {
+      const children = {};
+      const byId = {};
+      state.datasets.forEach(d => { byId[d.id] = d; children[d.id] = []; });
+      const roots = [];
+      state.datasets.forEach(d => {
+        if (d.parent_id && byId[d.parent_id]) children[d.parent_id].push(d);
+        else roots.push(d);
+      });
+      let curY = 40;
+      async function place(node, depth) {
+        const kids = children[node.id] || [];
+        node.x = 40 + depth * 240;
+        if (!kids.length) {
+          node.y = curY;
+          curY += 118;
+        } else {
+          const startY = curY;
+          for (const k of kids) await place(k, depth + 1);
+          node.y = Math.round((startY + curY - 118) / 2);
+        }
+        try {
+          await api(`/api/datasets/${node.id}/position`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ x: node.x, y: node.y }) });
+        } catch {}
+      }
+      for (const r of roots) await place(r, 0);
+      renderIntegritySummary();
+      renderCanvas();
+      setStatus('Automatycznie ułożono węzły na Canvasie.');
+    }
+
+    function updateCanvasBounds() {
+      const area = document.getElementById('canvasArea');
+      const vp = document.getElementById('canvasViewport');
+      let maxX = vp ? vp.clientWidth : 1000;
+      let maxY = vp ? vp.clientHeight : 600;
+      state.datasets.forEach(d => {
+        maxX = Math.max(maxX, (d.x || 60) + 280);
+        maxY = Math.max(maxY, (d.y || 60) + 180);
+      });
+      area.style.width = maxX + 'px';
+      area.style.height = maxY + 'px';
+    }
+
+    function drawConnectors() {
+      updateCanvasBounds();
+      const area = document.getElementById('canvasArea');
+      let svg = area.querySelector('svg.connectors');
+      if (!svg) {
+        svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'connectors');
+        area.prepend(svg);
+      }
+      const w = parseInt(area.style.width) || Math.max(area.scrollWidth, area.clientWidth, 1200);
+      const h = parseInt(area.style.height) || Math.max(area.scrollHeight, area.clientHeight, 600);
+      svg.setAttribute('width', w);
+      svg.setAttribute('height', h);
+      let defs = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs>`;
+      let paths = '';
+      const byId = {};
+      state.datasets.forEach(d => byId[d.id] = d);
+      state.datasets.forEach(ds => {
+        const parents = Array.isArray(ds.parent_ids) && ds.parent_ids.length
+          ? ds.parent_ids
+          : (ds.parent_id ? [ds.parent_id] : []);
+        parents.forEach(pid => {
+          if (!byId[pid]) return;
+          const p = byId[pid];
+          const x1 = (p.x || 60) + 185;
+          const y1 = (p.y || 60) + 34;
+          const x2 = (ds.x || 60);
+          const y2 = (ds.y || 60) + 34;
+          const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+          const stroke = ds.kind === 'model' ? '#22c55e' : '#64748b';
+          paths += `<path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="2" marker-end="url(#arrow)" opacity="0.85"/>`;
+        });
+      });
+      svg.innerHTML = defs + paths;
+    }
+
+    function updateSelectedHud() {
+      const btn = document.getElementById('deleteSelectedBtn');
+      const cmp = document.getElementById('compareModelsBtn');
+      const modelCount = state.datasets.filter(d => state.selectedIds.has(d.id) && d.kind === 'model').length;
+      if (cmp) {
+        if (modelCount >= 2) { cmp.classList.remove('hidden'); cmp.textContent = `📊 Compare (${modelCount})`; }
+        else cmp.classList.add('hidden');
+      }
+      if (!btn) return;
+      if (state.selectedIds.size > 1) {
+        btn.classList.remove('hidden');
+        btn.textContent = `🗑️ Delete (${state.selectedIds.size})`;
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    async function deleteSelectedNodes() {
+      const ids = Array.from(state.selectedIds);
+      if (!ids.length) return;
+      for (const id of ids) {
+        try { await api(`/api/datasets/${id}`, { method: 'DELETE' }); } catch {}
+      }
+      state.selectedIds.clear();
+      if (ids.includes(state.activeId)) state.activeId = null;
+      updateSelectedHud();
+      await refreshDatasets();
+      setStatus(`Usunięto ${ids.length} zaznaczonych węzłów.`);
+    }
+
+    function renderCanvas() {
+      const area = document.getElementById('canvasArea');
+      area.innerHTML = '<div id="selectBox"></div>';
+      area.oncontextmenu = (e) => {
+        if (e.target !== area && !e.target.classList.contains('connectors')) return;
+        const items = [];
+        if (state.selectedIds.size > 1) {
+          items.push({ label: `🗑️ Delete Selected (${state.selectedIds.size})`, danger: true, action: () => deleteSelectedNodes() });
+          items.push('sep');
+        }
+        items.push(
+          { label: '📂 Load Data (DATA/)', action: () => openDataModal() },
+          { label: '💾 Save Workspace', action: () => exportWorkspace() },
+          'sep',
+          { label: '🔄 Refresh View', action: () => refreshDatasets() }
+        );
+        showCtxMenu(e, items);
+      };
+      // Marquee / rubber-band multi-selection on empty canvas
+      area.onmousedown = (e) => {
+        if (e.button !== 0) return;
+        if (e.target !== area && !e.target.classList.contains('connectors')) return;
+        const rect = area.getBoundingClientRect();
+        const startX = (e.clientX - rect.left) / canvasZoom;
+        const startY = (e.clientY - rect.top) / canvasZoom;
+        const box = document.getElementById('selectBox');
+        if (!e.shiftKey) state.selectedIds.clear();
+        let dragged = false;
+
+        const move = (ev) => {
+          dragged = true;
+          const curX = (ev.clientX - rect.left) / canvasZoom;
+          const curY = (ev.clientY - rect.top) / canvasZoom;
+          const x = Math.min(startX, curX);
+          const y = Math.min(startY, curY);
+          const w = Math.abs(curX - startX);
+          const h = Math.abs(curY - startY);
+          box.style.left = x + 'px';
+          box.style.top = y + 'px';
+          box.style.width = w + 'px';
+          box.style.height = h + 'px';
+          box.style.display = 'block';
+
+          if (!ev.shiftKey) state.selectedIds.clear();
+          state.datasets.forEach(ds => {
+            const nx1 = ds.x || 60, ny1 = ds.y || 60;
+            const nx2 = nx1 + 185, ny2 = ny1 + 78;
+            const hit = !(nx2 < x || nx1 > x + w || ny2 < y || ny1 > y + h);
+            if (hit) state.selectedIds.add(ds.id);
+          });
+          area.querySelectorAll('.node').forEach(el => {
+            const nid = Number(el.dataset.id);
+            el.classList.toggle('selected', state.selectedIds.has(nid));
+          });
+        };
+        const up = () => {
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', up);
+          box.style.display = 'none';
+          if (state.selectedIds.size) state.activeId = Array.from(state.selectedIds)[state.selectedIds.size - 1];
+          else if (!dragged) state.activeId = null;
+          updateSelectedHud();
+        };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', up);
+      };
+      drawConnectors();
+      updateSelectedHud();
+      state.datasets.forEach(ds => {
+        const n = document.createElement('div');
+        n.dataset.id = ds.id;
+        n.className = `node kind-${ds.kind || 'dataset'}` + (ds.id === state.activeId ? ' active' : '') + (state.selectedIds.has(ds.id) ? ' selected' : '');
+        n.style.left = (ds.x || 60) + 'px';
+        n.style.top = (ds.y || 60) + 'px';
+        if (ds.kind === 'model' && ds.metrics) {
+          const acc = ds.metrics.accuracy ?? ds.metrics.mean_accuracy ?? '-';
+          const f1 = ds.metrics.f1_weighted ?? ds.metrics.mean_f1 ?? '-';
+          const wCount = Array.isArray(ds.metrics.warnings) ? ds.metrics.warnings.length : 0;
+          if (wCount > 0) n.style.borderColor = '#f59e0b';
+          const warnBadge = wCount > 0 ? `<div style="margin-top:3px;font-size:10px;font-weight:700;color:#fbbf24;">⚠️ ${wCount} integrity warning${wCount > 1 ? 's' : ''}</div>` : '';
+          n.innerHTML = `<div class="name">🤖 #${ds.id} ${ds.name}</div><div class="meta">Acc: ${acc} · F1: ${f1}</div><div class="meta">typ: model</div>${warnBadge}`;
+        } else {
+          n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">${ds.rows} wierszy · ${ds.features} cech · ${ds.classes} klas</div><div class="meta">typ: ${ds.kind}</div>`;
+        }
+        n.ondblclick = (e) => {
+          e.stopPropagation();
+          state.activeId = ds.id;
+          if (ds.kind === 'model' && ds.metrics) {
+            renderMlResult(ds.metrics);
+            openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
+            setStatus(`Otwarto wynik modelu: ${ds.name}`);
+          } else {
+            document.querySelector('[data-tab="table"]').click();
+            loadDatasetDetail(ds.id);
+            setStatus(`Otwarto dane: ${ds.name}`);
+          }
+        };
+        n.oncontextmenu = (e) => {
+          state.activeId = ds.id;
+          if (ds.kind === 'model') {
+            showCtxMenu(e, [
+              { label: '📊 Show Model Metrics', action: () => {
+                renderMlResult(ds.metrics);
+                openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
+              }},
+              { label: '✏️ Rename', action: () => renameNode(ds.id, ds.name) },
+              'sep',
+              { label: '🗑️ Delete Node', danger: true, action: () => opDelete(ds.id) }
+            ]);
+          } else {
+            showCtxMenu(e, [
+              { label: '👁️ View Data & Stats', action: () => {
+                document.querySelector('[data-tab="table"]').click();
+                loadDatasetDetail(ds.id);
+              }},
+              { label: '✂️ Split in Two...', action: () => openSplitModal(ds.id) },
+              'sep',
+              { label: '🤖 Classify & Evaluate', children: [
+                { label: '🎯 Classify (choose train set)...', action: () => openClassifyModal(ds.id) },
+                { label: '🤖 Train / Test', action: () => { state.activeId = ds.id; runTrainTest(true); } },
+                { label: '🔄 Cross-Validation...', action: () => openCvModal(ds.id) },
+                { label: '🏆 Benchmark All', action: () => { state.activeId = ds.id; runBenchmark(true); } },
+                { label: '🤖✨ AutoML Report', action: () => { state.activeId = ds.id; runAutomlReport(); } },
+                'sep',
+                { label: '🌟 Feature Importance', action: () => { state.activeId = ds.id; runFeatImp(true); } },
+                { label: '🔀 What-If Simulator', action: () => { state.activeId = ds.id; runWhatIf(); } },
+                { label: '🎯 RFE Selection', action: () => { state.activeId = ds.id; runRfe(); } },
+                { label: '⚡ Noise Stress Test', action: () => { state.activeId = ds.id; runNoiseTest(); } }
+              ]},
+              { label: '🧹 Preprocessing & Data', children: [
+                { label: '🧹 MinMax Scaling', action: () => { state.activeId = ds.id; opPreprocess('minmax'); } },
+                { label: '📐 Z-Score Scaling', action: () => { state.activeId = ds.id; opPreprocess('zscore'); } },
+                { label: '🔢 Discretize (5 bins)', action: () => { state.activeId = ds.id; opPreprocess('discretize'); } },
+                'sep',
+                { label: '🔍 Remove Outliers', action: () => { state.activeId = ds.id; opOutliers(); } },
+                { label: '⚖️ Balance Classes', action: () => { state.activeId = ds.id; opBalance(); } },
+                { label: '🗑️ Remove Duplicates', action: () => { state.activeId = ds.id; opDedup(); } },
+                { label: '🎲 Random Sample (50%)', action: () => { state.activeId = ds.id; opSample(); } }
+              ]},
+              { label: '🔮 XAI (Explain)', children: [
+                { label: '✨ Shapley Values (Beeswarm)', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'shap_values', 'Shapley Values (SHAP Beeswarm)'); } },
+                { label: '🔮 SHAP Summary', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'shap_summary', 'SHAP Summary'); } },
+                { label: '🔮 SHAP Dependence', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'shap_dependence', 'SHAP Dependence'); } },
+                { label: '🔬 LIME Local (instance #0)', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'lime_local', 'LIME Local Explanation'); } },
+                'sep',
+                { label: '🔀 Permutation Importance', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'permutation_importance', 'Permutation Importance'); } },
+                { label: '🌳 Surrogate Decision Tree', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'surrogate_tree', 'Surrogate Decision Tree'); } }
+              ]},
+              { label: '⬡ c-Granules (ERGR)', children: [
+                { label: '⬡ Granulate (STD/CD/HOM/I-*)...', action: () => openCgranModal(ds.id) },
+                { label: '🧠 ERGR Ensemble (SPA/PL/AVG)...', action: () => openCgranEnsembleModal(ds.id) },
+                { label: '📊 Compare granulation methods', action: () => runCgranCompareAll(ds.id) },
+                { label: '📈 Radius & Method Sweep (BalAcc+Red)', action: () => runCgranRadiusSweep(ds.id) },
+                { label: '🔬 Interactivity Study (HOM/CD/STD)', action: () => runCgranInteractivityStudy(ds.id) }
+              ]},
+              'sep',
+              { label: '📤 Export CSV', action: () => { state.activeId = ds.id; opExportCsv(); } },
+              { label: '✏️ Rename', action: () => renameNode(ds.id, ds.name) },
+              'sep',
+              { label: '🗑️ Delete', danger: true, action: () => opDelete(ds.id) }
+            ]);
+          }
+        };
+        n.onmousedown = (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          if (e.ctrlKey || e.shiftKey || e.metaKey) {
+            if (state.selectedIds.has(ds.id)) state.selectedIds.delete(ds.id);
+            else state.selectedIds.add(ds.id);
+          } else if (!state.selectedIds.has(ds.id)) {
+            state.selectedIds.clear();
+            state.selectedIds.add(ds.id);
+          }
+          state.activeId = ds.id;
+          area.querySelectorAll('.node').forEach(el => {
+            const nid = Number(el.dataset.id);
+            el.classList.toggle('selected', state.selectedIds.has(nid));
+            el.classList.toggle('active', nid === state.activeId);
+          });
+          updateSelectedHud();
+          const startClientX = e.clientX / canvasZoom;
+          const startClientY = e.clientY / canvasZoom;
+          const dragItems = state.datasets
+            .filter(d => state.selectedIds.has(d.id))
+            .map(d => ({
+              ds: d,
+              el: area.querySelector(`.node[data-id="${d.id}"]`),
+              origX: d.x || 60,
+              origY: d.y || 60
+            }));
+          let moved = false;
+          const move = (ev) => {
+            moved = true;
+            const dx = ev.clientX / canvasZoom - startClientX;
+            const dy = ev.clientY / canvasZoom - startClientY;
+            dragItems.forEach(item => {
+              item.ds.x = Math.max(0, Math.round(item.origX + dx));
+              item.ds.y = Math.max(0, Math.round(item.origY + dy));
+              if (item.el) {
+                item.el.style.left = item.ds.x + 'px';
+                item.el.style.top = item.ds.y + 'px';
+              }
+            });
+            drawConnectors();
+          };
+          const up = async () => {
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', up);
+            if (moved) {
+              for (const item of dragItems) {
+                try {
+                  await api(`/api/datasets/${item.ds.id}/position`, {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({ x: item.ds.x, y: item.ds.y })
+                  });
+                } catch {}
+              }
+            }
+            refreshDatasets();
+          };
+          window.addEventListener('mousemove', move);
+          window.addEventListener('mouseup', up);
+        };
+        area.appendChild(n);
+      });
+    }
+
+    async function renameNode(id, currentName) {
+      const next = prompt('Nowa nazwa węzła:', currentName);
+      if (!next || !next.trim()) return;
+      try {
+        await api(`/api/datasets/${id}/rename`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ name: next.trim() }) });
+        await refreshDatasets();
+        setStatus(`Zmieniono nazwę #${id} na ${next.trim()}.`);
+      } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+
+    async function loadFile(filename) {
+      try {
+        setStatus(`Ładowanie ${filename}...`);
+        const ds = await api('/api/datasets/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename }) });
+        state.activeId = ds.id;
+        await refreshDatasets();
+        setStatus(`Załadowano ${ds.name} (#${ds.id}).`);
+      } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+
+    document.getElementById('uploadInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        setStatus(`Wgrywanie ${file.name}...`);
+        const res = await fetch('/api/datasets/upload', { method: 'POST', body: fd });
+        if (!res.ok) throw new Error(await res.text());
+        const ds = await res.json();
+        state.activeId = ds.id;
+        await refreshDatasets();
+        setStatus(`Wgrano ${ds.name} (#${ds.id}).`);
+      } catch (err) { setStatus('Błąd: ' + err.message); }
+      e.target.value = '';
+    });
+
+    async function loadDatasetDetail(id) {
+      try {
+        const d = await api(`/api/datasets/${id}?limit=100`);
+        let html = '<table><thead><tr>' + d.columns.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+        d.preview.forEach(r => {
+          html += '<tr>' + d.columns.map(c => `<td>${r[c]}</td>`).join('') + '</tr>';
+        });
+        html += '</tbody></table>';
+        document.getElementById('tableContainer').innerHTML = html;
+        document.getElementById('statsOut').textContent = JSON.stringify(d.stats, null, 2);
+        document.getElementById('classOut').textContent = JSON.stringify(d.class_counts, null, 2);
+        const mCard = document.getElementById('metaInfoCard');
+        if (mCard) {
+          if (d.meta_info) {
+            mCard.classList.remove('hidden');
+            document.getElementById('metaInfoOut').textContent = d.meta_info;
+          } else {
+            mCard.classList.add('hidden');
+          }
+        }
+      } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+
+    async function opSplit() {
+      try { const id = requireActive(); await api(`/api/datasets/${id}/split`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ test_size: 0.3 }) }); await refreshDatasets(); setStatus('Podzielono 70/30.'); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function opPreprocess(method) {
+      try { const id = requireActive(); const ds = await api(`/api/datasets/${id}/preprocess`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ method, bins: 5 }) }); state.activeId = ds.id; await refreshDatasets(); setStatus(`Utworzono ${ds.name}.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function opGranulate(gran_type) {
+      try { const id = requireActive(); const r = await api(`/api/datasets/${id}/granulate`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ gran_type, bins: 5 }) }); state.activeId = r.dataset.id; await refreshDatasets(); setStatus(`Granulacja ${gran_type}: redukcja ${r.reduction_pct}%.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function opOutliers() {
+      try { const id = requireActive(); const r = await api(`/api/datasets/${id}/outliers`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ contamination: 0.05 }) }); state.activeId = r.dataset.id; await refreshDatasets(); setStatus(`Usunięto ${r.removed_outliers} outlierów.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function opBalance() {
+      try { const id = requireActive(); const ds = await api(`/api/datasets/${id}/balance`, { method: 'POST' }); state.activeId = ds.id; await refreshDatasets(); setStatus(`Zbalansowano klasy: ${ds.name}.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function opDedup() {
+      try { const id = requireActive(); const r = await api(`/api/datasets/${id}/dedup`, { method: 'POST' }); state.activeId = r.dataset.id; await refreshDatasets(); setStatus(`Usunięto ${r.removed_duplicates} duplikatów.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function opDelete(targetId = null) {
+      try { const id = targetId || requireActive(); await api(`/api/datasets/${id}`, { method: 'DELETE' }); if (state.activeId === id) state.activeId = null; await refreshDatasets(); setStatus(`Usunięto węzeł #${id}.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    function opExportCsv() {
+      try { const id = requireActive(); window.open(`/api/datasets/${id}/export`, '_blank'); } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    function exportWorkspace() {
+      window.open('/api/workspace/export', '_blank');
+    }
+
+    function computeCmMetrics(cm) {
+      const n = cm.length;
+      if (!n) return null;
+      const total = cm.flat().reduce((a, b) => a + b, 0) || 1;
+      let correct = 0, wPrec = 0, wRec = 0, wSpec = 0, wF1 = 0;
+      for (let i = 0; i < n; i++) {
+        const tp = cm[i][i];
+        const rowSum = cm[i].reduce((a, b) => a + b, 0);
+        const colSum = cm.reduce((a, row) => a + row[i], 0);
+        const fp = colSum - tp;
+        const fn = rowSum - tp;
+        const tn = total - tp - fp - fn;
+        correct += tp;
+        const prec = (tp + fp) ? tp / (tp + fp) : 0;
+        const rec = (tp + fn) ? tp / (tp + fn) : 0;
+        const spec = (tn + fp) ? tn / (tn + fp) : 0;
+        const f1 = (prec + rec) ? (2 * prec * rec) / (prec + rec) : 0;
+        const w = rowSum / total;
+        wPrec += prec * w;
+        wRec += rec * w;
+        wSpec += spec * w;
+        wF1 += f1 * w;
+      }
+      return {
+        Accuracy: correct / total,
+        Precision: wPrec,
+        Recall: wRec,
+        'F1-Score': wF1,
+        Specificity: wSpec
+      };
+    }
+
+    function renderMetricsRadar(metrics) {
+      const keys = Object.keys(metrics);
+      const count = keys.length;
+      const size = 310, cx = size / 2, cy = size / 2, maxR = 98;
+      let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block;">`;
+      // Grid rings
+      [0.25, 0.5, 0.75, 1.0].forEach(lvl => {
+        const pts = keys.map((_, i) => {
+          const ang = (Math.PI * 2 * i) / count - Math.PI / 2;
+          return `${(cx + Math.cos(ang) * maxR * lvl).toFixed(1)},${(cy + Math.sin(ang) * maxR * lvl).toFixed(1)}`;
+        }).join(' ');
+        svg += `<polygon points="${pts}" fill="none" stroke="#334155" stroke-width="1"/>`;
+      });
+      // Axes + labels
+      keys.forEach((k, i) => {
+        const ang = (Math.PI * 2 * i) / count - Math.PI / 2;
+        const x2 = cx + Math.cos(ang) * maxR;
+        const y2 = cy + Math.sin(ang) * maxR;
+        const lx = cx + Math.cos(ang) * (maxR + 24);
+        const ly = cy + Math.sin(ang) * (maxR + 20);
+        svg += `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#334155" stroke-width="1"/>`;
+        svg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="#cbd5e1" font-size="10" font-weight="600" text-anchor="middle" dominant-baseline="middle">${k}</text>`;
+        svg += `<text x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}" fill="#38bdf8" font-size="9" text-anchor="middle">${(metrics[k] * 100).toFixed(1)}%</text>`;
+      });
+      // Data polygon
+      const dataPts = keys.map((k, i) => {
+        const ang = (Math.PI * 2 * i) / count - Math.PI / 2;
+        const r = Math.max(0.03, Math.min(1, metrics[k])) * maxR;
+        return `${(cx + Math.cos(ang) * r).toFixed(1)},${(cy + Math.sin(ang) * r).toFixed(1)}`;
+      }).join(' ');
+      svg += `<polygon points="${dataPts}" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2"/>`;
+      keys.forEach((k, i) => {
+        const ang = (Math.PI * 2 * i) / count - Math.PI / 2;
+        const r = Math.max(0.03, Math.min(1, metrics[k])) * maxR;
+        svg += `<circle cx="${(cx + Math.cos(ang) * r).toFixed(1)}" cy="${(cy + Math.sin(ang) * r).toFixed(1)}" r="3.5" fill="#4ade80"/>`;
+      });
+      svg += '</svg>';
+      return svg;
+    }
+
+    function fmtPct(v) {
+      return typeof v === 'number' ? (v * 100).toFixed(2) + '%' : '-';
+    }
+
+    function renderMlResult(r) {
+      document.getElementById('mlOut').textContent = JSON.stringify(r, null, 2);
+      const view = document.getElementById('mlView');
+      if (!r || typeof r !== 'object') {
+        view.innerHTML = '<div class="res-note">Brak danych.</div>';
+        return;
+      }
+
+      // Benchmark results
+      if (Array.isArray(r.results)) {
+        const best = r.results[0];
+        const medals = ['🥇', '🥈', '🥉'];
+        let html = `<div class="ctx-banner">
+          <span><strong>Dataset:</strong> ${r.dataset || '-'}</span>
+          <span><strong>Split:</strong> ${Math.round((1 - (r.test_size || 0.3)) * 100)}/${Math.round((r.test_size || 0.3) * 100)} train/test</span>
+          <span><strong>Models:</strong> ${r.results.length} classifiers</span>
+          <span class="ctx-help">How to read: models are ranked by Accuracy; F1 (weighted) accounts for class imbalance; lower time (ms) is faster.</span>
+        </div>`;
+        html += `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Najlepszy model</span><span class="kpi-val" style="font-size:16px;">${best.classifier}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Best Accuracy</span><span class="kpi-val">${fmtPct(best.accuracy)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Best F1 (weighted)</span><span class="kpi-val">${fmtPct(best.f1_weighted)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Modele</span><span class="kpi-val">${r.results.length}</span></div>
+        </div>`;
+        html += '<table><thead><tr><th>#</th><th>Klasyfikator</th><th>Accuracy</th><th></th><th>F1</th><th>Czas (ms)</th></tr></thead><tbody>';
+        r.results.forEach((row, i) => {
+          const pct = Math.max(0, Math.min(100, row.accuracy * 100));
+          html += `<tr>
+            <td>${medals[i] || (i + 1)}</td>
+            <td><strong>${row.classifier}</strong></td>
+            <td>${fmtPct(row.accuracy)}</td>
+            <td><div class="bar-track"><div class="bar-fill ${i === 0 ? 'ok' : ''}" style="width:${pct}%"></div></div></td>
+            <td>${fmtPct(row.f1_weighted)}</td>
+            <td>${row.time_ms}</td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+        if (r.note) html += `<div class="res-note">${r.note}</div>`;
+        view.innerHTML = html;
+        return;
+      }
+
+      // Cross-Validation results
+      if (Array.isArray(r.fold_accuracies)) {
+        let html = `<div class="ctx-banner">
+          <span><strong>Dataset:</strong> ${r.dataset || '-'}</span>
+          <span><strong>Method:</strong> ${r.k}-fold Stratified Cross-Validation</span>
+          <span><strong>Classifier:</strong> ${r.classifier || '-'}</span>
+          <span class="ctx-help">How to read: dataset is split into ${r.k} folds; each bar shows test accuracy on one held-out fold. Lower ± std means more stable generalization.</span>
+        </div>`;
+        html += `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Śr. Accuracy</span><span class="kpi-val">${fmtPct(r.mean_accuracy)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Odch. std</span><span class="kpi-val">±${fmtPct(r.std_accuracy)}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Śr. F1</span><span class="kpi-val">${fmtPct(r.mean_f1)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Foldy (k)</span><span class="kpi-val">${r.k}</span></div>
+        </div><div class="res-subtitle">Accuracy per fold (${r.classifier})</div><div class="fold-bars">`;
+        r.fold_accuracies.forEach((a, i) => {
+          const h = Math.max(8, Math.round(a * 82));
+          html += `<div class="fold-col"><span class="fold-val">${(a * 100).toFixed(1)}%</span><div class="fold-bar" style="height:${h}px"></div><span class="fold-lbl">F${i + 1}</span></div>`;
+        });
+        html += '</div>';
+        if (r.note) html += `<div class="res-note">${r.note}</div>`;
+        view.innerHTML = html;
+        return;
+      }
+
+      // Train/Test or LOO results
+      if (typeof r.accuracy === 'number') {
+        let html = `<div class="ctx-banner">
+          <span><strong>Flow:</strong> ${r.dataset || '-'}</span>
+          ${r.train_dataset ? `<span><strong>Trained on:</strong> ${r.train_dataset}</span><span><strong>Tested on:</strong> ${r.test_dataset}</span>` : ''}
+          <span><strong>Classifier:</strong> ${r.classifier || '-'}</span>
+          ${r.test_size ? `<span><strong>Split:</strong> ${Math.round((1 - r.test_size) * 100)}/${Math.round(r.test_size * 100)}</span>` : ''}
+          ${r.n_seeds ? `<span><strong>Committee:</strong> ${r.n_seeds} granule reflections (memory=${r.memory})</span>` : ''}
+          <span class="ctx-help">How to read: diagonal cells in the Confusion Matrix are correct predictions (green), off-diagonal are errors (red). The Radar shows 5 balanced metrics (0–100%).</span>
+        </div>`;
+        if (Array.isArray(r.warnings) && r.warnings.length) {
+          html += `<div style="background:rgba(245,158,11,0.14);border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+            <div style="font-weight:700;font-size:12px;color:#fbbf24;margin-bottom:4px;">⚠️ Integrity / Data Leakage Monitor (${r.warnings.length})</div>`;
+          r.warnings.forEach(w => {
+            const col = w.severity === 'critical' ? '#fca5a5' : (w.severity === 'high' ? '#fdba74' : '#fde68a');
+            html += `<div style="font-size:12px;margin-top:4px;"><strong style="color:${col};">[${(w.severity || 'warn').toUpperCase()}] ${w.title}:</strong> ${w.detail}</div>`;
+          });
+          html += `</div>`;
+        }
+        if (Array.isArray(r.auto_preprocessing) && r.auto_preprocessing.length) {
+          html += `<div style="background:rgba(56,189,248,0.12);border:1px solid #38bdf8;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+            <div style="font-weight:700;font-size:12px;color:#7dd3fc;margin-bottom:4px;">🧠 Auto-Preprocessing Alignment (${r.auto_preprocessing.length})</div>`;
+          r.auto_preprocessing.forEach(step => {
+            html += `<div style="font-size:12px;margin-top:3px;">• ${step}</div>`;
+          });
+          html += `</div>`;
+        }
+        html += `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Accuracy</span><span class="kpi-val">${fmtPct(r.accuracy)}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">F1 (weighted)</span><span class="kpi-val">${fmtPct(r.f1_weighted)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Klasyfikator</span><span class="kpi-val" style="font-size:15px;">${r.classifier || '-'}</span></div>
+          ${r.test_size ? `<div class="kpi-card"><span class="kpi-label">Test split</span><span class="kpi-val">${Math.round(r.test_size * 100)}%</span></div>` : ''}
+        </div>`;
+        if (Array.isArray(r.rules) && r.plot_png) {
+          html += `<div class="res-subtitle">Committee Members vs Ensemble Rules (AVG / PL / POSS-S / SPA)</div><img class="plot" style="margin-bottom:10px;" src="data:image/png;base64,${r.plot_png}" />`;
+          if (r.iter_plot_png) {
+            html += `<div class="res-subtitle">Iteration-by-Iteration Committee Effect (t = 1..${r.n_seeds})</div><img class="plot" style="margin-bottom:10px;" src="data:image/png;base64,${r.iter_plot_png}" />`;
+          }
+          html += `<table><thead><tr><th>Aggregation Rule</th><th>Accuracy</th><th>F1 (weighted)</th></tr></thead><tbody>`;
+          r.rules.forEach((ru, i) => {
+            html += `<tr><td><strong>${i===0?'🥇 ':''}${ru.rule}</strong></td><td>${fmtPct(ru.accuracy)}</td><td>${fmtPct(ru.f1_weighted)}</td></tr>`;
+          });
+          html += `</tbody></table>`;
+          if (r.avg_measures) {
+            const am = r.avg_measures;
+            html += `<div class="res-subtitle">Avg Granule Reflection Measures</div><div class="pill-row">
+              <span class="pill reduct">Prototypes: ${am.n_proto}</span>
+              <span class="pill core">Reduction: ${(am.reduction*100).toFixed(1)}%</span>
+              <span class="pill core">Purity: ${(am.purity*100).toFixed(1)}%</span>
+              <span class="pill">Overlap: ${(am.overlap*100).toFixed(1)}%</span>
+              <span class="pill">Expanded: ${(am.expanded*100).toFixed(1)}%</span>
+              <span class="pill">Repaired: ${(am.repaired*100).toFixed(1)}%</span>
+            </div>`;
+          }
+        }
+        if (Array.isArray(r.confusion_matrix)) {
+          const maxVal = Math.max(1, ...r.confusion_matrix.flat());
+          const labels = r.classes || r.confusion_matrix.map((_, i) => i);
+          const radarMetrics = computeCmMetrics(r.confusion_matrix);
+          html += `<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;margin-top:8px;">`;
+          html += `<div><div class="res-subtitle">Confusion Matrix (row = actual, col = predicted)</div><div class="cm-wrap"><table class="cm-table"><thead><tr><th></th>${labels.map(l => `<th>P:${l}</th>`).join('')}</tr></thead><tbody>`;
+          r.confusion_matrix.forEach((row, i) => {
+            html += `<tr><th>T:${labels[i]}</th>`;
+            row.forEach((val, j) => {
+              const alpha = 0.12 + 0.72 * (val / maxVal);
+              const bg = i === j ? `rgba(34,197,94,${alpha.toFixed(2)})` : `rgba(239,68,68,${(val ? alpha * 0.85 : 0.08).toFixed(2)})`;
+              html += `<td style="background:${bg}">${val}</td>`;
+            });
+            html += '</tr>';
+          });
+          html += `</tbody></table></div></div>`;
+          if (radarMetrics) {
+            html += `<div><div class="res-subtitle">Metrics Radar</div><div style="background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:8px;">${renderMetricsRadar(radarMetrics)}</div></div>`;
+          }
+          html += `</div>`;
+        }
+        if (r.note) html += `<div class="res-note">${r.note}</div>`;
+        view.innerHTML = html;
+        return;
+      }
+
+      view.innerHTML = '<pre class="out">' + JSON.stringify(r, null, 2) + '</pre>';
+    }
+
+    function renderRstResult(r) {
+      document.getElementById('rstOut').textContent = JSON.stringify(r, null, 2);
+      const view = document.getElementById('rstView');
+      let html = `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Gamma (γ)</span><span class="kpi-val">${r.gamma}</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Obszar pozytywny</span><span class="kpi-val">${r.positive_region_size} / ${r.rows}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Rdzeń (Core)</span><span class="kpi-val">${r.core.length}</span></div>
+        <div class="kpi-card warn"><span class="kpi-label">Redukt</span><span class="kpi-val">${r.reduct.length} / ${r.attributes}</span></div>
+      </div>`;
+      html += `<div class="res-subtitle">Core (atrybuty niezbędne)</div><div class="pill-row">${r.core.length ? r.core.map(c => `<span class="pill core">${c}</span>`).join('') : '<span class="res-note">Brak atrybutów w rdzeniu (core pusty).</span>'}</div>`;
+      html += `<div class="res-subtitle">Redukt (minimalny podzbiór)</div><div class="pill-row">${r.reduct.map(c => `<span class="pill reduct">${c}</span>`).join('')}</div>`;
+      if (r.significance) {
+        const entries = Object.entries(r.significance).sort((a, b) => b[1] - a[1]);
+        const maxSig = Math.max(0.0001, ...entries.map(e => Math.abs(e[1])));
+        html += `<div class="res-subtitle">Istotność atrybutów (σ)</div><table><thead><tr><th>Atrybut</th><th>σ</th><th></th></tr></thead><tbody>`;
+        entries.forEach(([k, v]) => {
+          const pct = Math.max(0, Math.min(100, (Math.abs(v) / maxSig) * 100));
+          html += `<tr><td><strong>${k}</strong></td><td>${v}</td><td><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></td></tr>`;
+        });
+        html += '</tbody></table>';
+      }
+      if (Array.isArray(r.rules) && r.rules.length) {
+        html += `<div class="res-subtitle">Decision Rules (top ${r.rules.length})</div><div style="max-height:220px;overflow:auto;"><table><thead><tr><th>IF Condition</th><th>THEN Decision</th><th>Support</th><th>Confidence</th></tr></thead><tbody>`;
+        r.rules.forEach(rule => {
+          html += `<tr><td style="font-family:monospace;font-size:11px;">${rule.condition}</td><td><strong>${rule.decision}</strong></td><td>${rule.support}</td><td>${fmtPct(rule.confidence)}</td></tr>`;
+        });
+        html += '</tbody></table></div>';
+      }
+      if (r.note) html += `<div class="res-note">${r.note}</div>`;
+      view.innerHTML = html;
+    }
+
+    async function runTrainTest(quiet = false) {
+      try {
+        const id = requireActive();
+        const r = await api('/api/ml/train-test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, clf_name: document.getElementById('mlClf').value, test_size: parseFloat(document.getElementById('mlTestSize').value) }) });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`Train/Test done: accuracy=${r.accuracy} (double-click icon to view results)`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    async function runCrossVal(quiet = false) {
+      try {
+        const id = requireActive();
+        const r = await api('/api/ml/cross-val', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, clf_name: document.getElementById('mlClf').value, k: parseInt(document.getElementById('mlK').value) }) });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`CV done: mean_accuracy=${r.mean_accuracy} (double-click icon to view results)`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    async function runLoo(quiet = false) {
+      try {
+        const id = requireActive();
+        const r = await api('/api/ml/loo', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, clf_name: document.getElementById('mlClf').value }) });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`LOO done: accuracy=${r.accuracy} (double-click icon to view results)`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    async function runBenchmark(quiet = false) {
+      try {
+        const id = requireActive();
+        setStatus('Running benchmark (7 classifiers)...');
+        const r = await api('/api/ml/benchmark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, test_size: parseFloat(document.getElementById('mlTestSize').value) }) });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`Benchmark done: best ${r.results[0].classifier} (${r.results[0].accuracy}) — double-click icon to view results`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    async function runFeatImp(popup = false) {
+      try {
+        const id = requireActive();
+        const r = await api('/api/ml/feature-importance', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        document.getElementById('featImpPlot').innerHTML = `<img class="plot" src="data:image/png;base64,${r.plot_png}" />`;
+        document.getElementById('mlOut').textContent = JSON.stringify(r.importances, null, 2);
+        document.getElementById('mlView').innerHTML = `<div class="res-note">Feature Importance plot for <strong>${r.dataset}</strong> is displayed on the right.</div>`;
+        if (popup) openResultModal(`🌟 Feature Importance: ${r.dataset}`, `<img class="plot" src="data:image/png;base64,${r.plot_png}" />`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    document.getElementById('wsImportInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        const r = await api('/api/workspace/import', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        state.activeId = null;
+        state.selectedIds.clear();
+        await refreshDatasets();
+        setStatus(`Loaded workspace with ${r.imported} node(s).`);
+      } catch (err) { setStatus('Error: ' + err.message); }
+      e.target.value = '';
+    });
+
+    async function opSample() {
+      try {
+        const id = requireActive();
+        const ds = await api(`/api/datasets/${id}/sample`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ fraction: 0.5 }) });
+        state.activeId = ds.id;
+        await refreshDatasets();
+        setStatus(`Created 50% sample: ${ds.name}`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runAutomlReport() {
+      try {
+        const id = requireActive();
+        setStatus('Generating AutoML Report...');
+        const r = await api('/api/ml/automl-report', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        const best = r.benchmark[0];
+        let html = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button onclick="window.print()">🖨 Print / Save PDF</button></div>`;
+        html += `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Best Model</span><span class="kpi-val" style="font-size:15px;">${best.classifier}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Accuracy</span><span class="kpi-val">${fmtPct(best.accuracy)}</span></div>
+          <div class="kpi-card"><span class="kpi-label">Rows / Features</span><span class="kpi-val" style="font-size:16px;">${r.rows} / ${r.features}</span></div>
+          <div class="kpi-card warn"><span class="kpi-label">Imbalance</span><span class="kpi-val">${r.imbalance_ratio}:1</span></div>
+        </div>`;
+        html += `<div class="res-subtitle">Recommendations</div><ul style="margin:6px 0 12px 18px;font-size:12px;line-height:1.6;">${r.recommendations.map(x => `<li>${x}</li>`).join('')}</ul>`;
+        if (r.plots) {
+          html += `<div class="grid" style="grid-template-columns:1.5fr 1fr;gap:12px;margin-bottom:12px;">
+            <img class="plot" src="data:image/png;base64,${r.plots.benchmark}" />
+            <img class="plot" src="data:image/png;base64,${r.plots.cm}" />
+          </div>`;
+          html += `<img class="plot" style="margin-bottom:12px;" src="data:image/png;base64,${r.plots.features}" />`;
+          if (r.plots.noise) {
+            html += `<div class="res-subtitle">Noise Stress Test — Most Robust: ${r.most_robust}</div><img class="plot" style="margin-bottom:12px;" src="data:image/png;base64,${r.plots.noise}" />`;
+          }
+        }
+        html += `<div class="res-subtitle">Benchmark Ranking</div><table><thead><tr><th>Classifier</th><th>Accuracy</th><th>F1</th><th>Time (ms)</th></tr></thead><tbody>`;
+        r.benchmark.forEach(b => {
+          html += `<tr><td><strong>${b.classifier}</strong></td><td>${fmtPct(b.accuracy)}</td><td>${fmtPct(b.f1_weighted)}</td><td>${b.time_ms}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        openResultModal(`🤖✨ AutoML Report: ${r.dataset}`, html);
+        await refreshDatasets();
+        setStatus(`AutoML Report ready: best ${best.classifier} (${fmtPct(best.accuracy)})`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runRfe() {
+      try {
+        const id = requireActive();
+        setStatus('Running RFE feature selection...');
+        const r = await api('/api/ml/rfe', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        openResultModal(`🎯 RFE Selection: ${r.dataset}`, `<img class="plot" src="data:image/png;base64,${r.plot_png}" /><div class="res-subtitle">Top Feature Ranking</div><div class="pill-row">${r.ranking.slice(0,12).map(x => `<span class="pill ${x.rank===1?'core':''}">#${x.rank} ${x.feature}</span>`).join('')}</div>`);
+        setStatus('RFE complete.');
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runNoiseTest() {
+      try {
+        const id = requireActive();
+        setStatus('Running Noise Stress Test (all 7 classifiers)...');
+        const r = await api('/api/ml/noise-test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        const medals = ['🥇', '🥈', '🥉'];
+        let html = `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Most Robust</span><span class="kpi-val" style="font-size:15px;">${r.most_robust}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Avg Noisy Acc</span><span class="kpi-val">${fmtPct(r.ranking[0].noisy_avg_accuracy)}</span></div>
+          <div class="kpi-card warn"><span class="kpi-label">Retention @ 0.5σ</span><span class="kpi-val">${r.ranking[0].retention_pct}%</span></div>
+        </div>`;
+        html += `<img class="plot" style="margin-bottom:10px;" src="data:image/png;base64,${r.plot_png}" />`;
+        html += `<table><thead><tr><th>#</th><th>Classifier</th><th>Clean</th><th>Noisy Avg</th><th>Worst (0.5σ)</th><th>Retention</th></tr></thead><tbody>`;
+        r.ranking.forEach((row, i) => {
+          html += `<tr><td>${medals[i] || (i + 1)}</td><td><strong>${row.classifier}</strong></td><td>${fmtPct(row.clean_accuracy)}</td><td>${fmtPct(row.noisy_avg_accuracy)}</td><td>${fmtPct(row.worst_accuracy)}</td><td>${row.retention_pct}%</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        openResultModal(`⚡ Noise Stress Test: ${r.dataset}`, html);
+        setStatus(`Most robust classifier: ${r.most_robust} (avg noisy acc ${fmtPct(r.ranking[0].noisy_avg_accuracy)})`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function runHypTests() {
+      try {
+        const id = requireActive();
+        setStatus('Running ANOVA Hypothesis Tests...');
+        const r = await api(`/api/analytics/${id}/hypothesis-tests`, { method: 'POST' });
+        let html = `<table><thead><tr><th>Feature</th><th>F-stat</th><th>p-value</th><th>Significant (p&lt;0.05)</th></tr></thead><tbody>`;
+        r.tests.slice(0, 25).forEach(t => {
+          html += `<tr><td><strong>${t.feature}</strong></td><td>${t.f_statistic}</td><td>${t.p_value}</td><td>${t.significant ? '<span class="pill core">YES</span>' : '<span class="pill">no</span>'}</td></tr>`;
+        });
+        html += '</tbody></table>';
+        openResultModal(`🧪 ANOVA Hypothesis Tests: ${r.dataset}`, html);
+        setStatus('Hypothesis Tests complete.');
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    let whatIfValues = {};
+    async function runWhatIf(valuesOverride = null) {
+      try {
+        const id = requireActive();
+        const r = await api('/api/ml/whatif', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, clf_name: document.getElementById('mlClf').value, values: valuesOverride }) });
+        whatIfValues = {};
+        r.features.forEach(f => { whatIfValues[f.feature] = f.value; });
+        let html = `<div class="kpi-row">
+          <div class="kpi-card ok"><span class="kpi-label">Predicted Class</span><span class="kpi-val">${r.prediction}</span></div>
+          <div class="kpi-card accent"><span class="kpi-label">Classifier</span><span class="kpi-val" style="font-size:15px;">${r.classifier}</span></div>
+        </div>`;
+        if (r.probabilities) {
+          html += `<div class="res-subtitle">Class Probabilities</div>`;
+          Object.entries(r.probabilities).forEach(([cls, p]) => {
+            html += `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;"><span style="width:80px;"><strong>${cls}</strong></span><div class="bar-track" style="flex:1;"><div class="bar-fill ok" style="width:${(p*100).toFixed(1)}%"></div></div><span style="width:52px;text-align:right;">${(p*100).toFixed(1)}%</span></div>`;
+          });
+        }
+        html += `<div class="res-subtitle">Adjust Feature Values</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">`;
+        r.features.slice(0, 12).forEach(f => {
+          const step = Math.max(0.001, (f.max - f.min) / 100);
+          html += `<label style="font-size:11px;color:var(--muted);">${f.feature}: <strong style="color:var(--accent);">${f.value}</strong><input type="range" min="${f.min}" max="${f.max}" step="${step.toFixed(4)}" value="${f.value}" style="width:100%;" onchange="whatIfValues['${f.feature}']=parseFloat(this.value); runWhatIf(whatIfValues);" /></label>`;
+        });
+        html += `</div>`;
+        openResultModal(`🔀 What-If Simulator: ${r.dataset}`, html);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function openPlotModal(id, type, title) {
+      try {
+        setStatus(`Generating ${title}...`);
+        const r = await api(`/api/analytics/${id}/plot/${type}`);
+        openResultModal(`🔮 ${title}`, `<img class="plot" src="data:image/png;base64,${r.png}" />`);
+        setStatus(`Done: ${title}`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function loadPlot(type) {
+      try {
+        const id = requireActive();
+        setStatus(`Generowanie wykresu ${type}...`);
+        const r = await api(`/api/analytics/${id}/plot/${type}`);
+        document.getElementById('plotContainer').innerHTML = `<img class="plot" src="data:image/png;base64,${r.png}" />`;
+        setStatus(`Gotowe: ${type}.`);
+      } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    async function runRst(popup = false) {
+      try {
+        const id = requireActive();
+        setStatus('Analiza RST...');
+        const r = await api('/api/rst/analyze', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        renderRstResult(r);
+        if (popup) openResultModal(`🧩 RST Analysis: ${r.dataset}`, document.getElementById('rstView').innerHTML);
+        setStatus(`RST: gamma=${r.gamma}, core=${r.core.length}, reduct=${r.reduct.length}`);
+      } catch (e) { setStatus('Błąd: ' + e.message); }
+    }
+    function renderIntegritySummary() {
+      const allWarnings = [];
+      state.datasets.forEach(ds => {
+        if (ds.kind === 'model' && ds.metrics && Array.isArray(ds.metrics.warnings) && ds.metrics.warnings.length) {
+          ds.metrics.warnings.forEach(w => allWarnings.push({ model: ds, warning: w }));
+        }
+      });
+      const tabBtn = document.getElementById('historyTabBtn');
+      if (tabBtn) {
+        tabBtn.textContent = allWarnings.length ? `History & Logs (⚠️ ${allWarnings.length})` : 'History & Logs';
+      }
+      const el = document.getElementById('integrityOut');
+      if (!el) return;
+      if (!allWarnings.length) {
+        el.innerHTML = '<div class="res-note">No integrity warnings detected across loaded model nodes.</div>';
+        return;
+      }
+      let html = '<table><thead><tr><th>Model</th><th>Severity</th><th>Issue</th><th>Detail</th></tr></thead><tbody>';
+      allWarnings.forEach(({ model, warning }) => {
+        const col = warning.severity === 'critical' ? '#fca5a5' : (warning.severity === 'high' ? '#fdba74' : '#fde68a');
+        html += `<tr style="cursor:pointer;" onclick="renderMlResult(state.datasets.find(d=>d.id===${model.id}).metrics); openResultModal('🤖 #${model.id} ${model.name}', document.getElementById('mlView').innerHTML);">
+          <td><strong>#${model.id} ${model.name}</strong></td>
+          <td><strong style="color:${col};">${(warning.severity || 'warn').toUpperCase()}</strong></td>
+          <td>${warning.title}</td>
+          <td style="font-size:11px;color:var(--muted);">${warning.detail}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      el.innerHTML = html;
+    }
+
+    async function refreshHistoryLogs() {
+      renderIntegritySummary();
+      const h = await api('/api/history');
+      const l = await api('/api/logs');
+      document.getElementById('historyOut').textContent = JSON.stringify(h.history.slice(-30).reverse(), null, 2);
+      document.getElementById('logsOut').textContent = l.logs.slice().reverse().join('\n');
+    }
+
+    async function sendAI() {
+      const inp = document.getElementById('aiInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      const box = document.getElementById('aiMessages');
+      box.innerHTML += `<div class="msg user">${text}</div>`;
+      const thinking = document.createElement('div');
+      thinking.className = 'msg sys';
+      thinking.textContent = 'AI myśli...';
+      box.appendChild(thinking);
+      box.scrollTop = box.scrollHeight;
+      try {
+        const r = await api('/api/ai/chat', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ message: text }) });
+        thinking.remove();
+        if (r.tools_used && r.tools_used.length) {
+          box.innerHTML += `<div class="msg sys">[Narzędzia: ${r.tools_used.join(', ')}]</div>`;
+          await refreshDatasets();
+        }
+        const bot = document.createElement('div');
+        bot.className = 'msg bot';
+        bot.textContent = r.reply;
+        box.appendChild(bot);
+      } catch (e) {
+        thinking.textContent = 'Błąd: ' + e.message;
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    refreshDataFiles();
+    refreshDatasets();
+  </script>
+</body>
+</html>
