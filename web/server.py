@@ -107,25 +107,26 @@ _LOGIN_HTML = """<!DOCTYPE html>
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
     path = request.url.path
-    if APP_PASSWORD and path not in ("/login", "/logout", "/favicon.ico"):
-        if request.cookies.get("granula_auth") != _AUTH_TOKEN:
-            if path.startswith("/api/"):
-                return JSONResponse(status_code=401, content={"detail": "Authentication required."})
-            return RedirectResponse(url="/login", status_code=302)
+    if path in ("/login", "/logout", "/favicon.ico"):
+        return await call_next(request)
+
+    if APP_PASSWORD and request.cookies.get("granula_auth") != _AUTH_TOKEN:
+        if path.startswith("/api/"):
+            return JSONResponse(status_code=401, content={"detail": "Authentication required."})
+        return RedirectResponse(url="/login", status_code=302)
 
     sid = request.cookies.get("granula_sid")
     new_sid = False
-    if not sid or path == "/login":
-        if not sid:
-            sid = secrets.token_urlsafe(24)
-            new_sid = True
+    if not sid:
+        sid = secrets.token_urlsafe(24)
+        new_sid = True
     state = _get_or_create_session(sid)
     token = _current_ws.set(state)
     try:
         response = await call_next(request)
     finally:
         _current_ws.reset(token)
-    if new_sid and path not in ("/login", "/logout"):
+    if new_sid:
         response.set_cookie("granula_sid", sid, httponly=True, samesite="lax")
     return response
 
@@ -403,10 +404,14 @@ def get_classifier(clf_name: str):
     return name, mapping.get(name, RandomForestClassifier(n_estimators=100, random_state=42))
 
 
+_plot_lock = threading.Lock()
+
+
 def fig_to_base64(fig, facecolor: str = "#0f172a") -> str:
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=facecolor)
-    plt.close(fig)
+    with _plot_lock:
+        fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=facecolor)
+        plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode("ascii")
 
