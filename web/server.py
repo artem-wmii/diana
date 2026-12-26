@@ -1,9 +1,12 @@
 import base64
+import contextvars
 import hashlib
 import io
 import json
 import os
+import secrets
 import sys
+import threading
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -103,16 +106,28 @@ _LOGIN_HTML = """<!DOCTYPE html>
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    if not APP_PASSWORD:
-        return await call_next(request)
     path = request.url.path
-    if path in ("/login", "/logout", "/favicon.ico"):
-        return await call_next(request)
-    if request.cookies.get("granula_auth") == _AUTH_TOKEN:
-        return await call_next(request)
-    if path.startswith("/api/"):
-        return JSONResponse(status_code=401, content={"detail": "Authentication required."})
-    return RedirectResponse(url="/login", status_code=302)
+    if APP_PASSWORD and path not in ("/login", "/logout", "/favicon.ico"):
+        if request.cookies.get("granula_auth") != _AUTH_TOKEN:
+            if path.startswith("/api/"):
+                return JSONResponse(status_code=401, content={"detail": "Authentication required."})
+            return RedirectResponse(url="/login", status_code=302)
+
+    sid = request.cookies.get("granula_sid")
+    new_sid = False
+    if not sid or path == "/login":
+        if not sid:
+            sid = secrets.token_urlsafe(24)
+            new_sid = True
+    state = _get_or_create_session(sid)
+    token = _current_ws.set(state)
+    try:
+        response = await call_next(request)
+    finally:
+        _current_ws.reset(token)
+    if new_sid and path not in ("/login", "/logout"):
+        response.set_cookie("granula_sid", sid, httponly=True, samesite="lax")
+    return response
 
 
 @app.get("/login")
@@ -125,16 +140,24 @@ def login_page():
 @app.post("/login")
 def login_submit(password: str = Form(...)):
     if not APP_PASSWORD or password == APP_PASSWORD:
+        sid = secrets.token_urlsafe(24)
+        _create_fresh_session(sid)
         resp = RedirectResponse(url="/", status_code=302)
-        resp.set_cookie("granula_auth", _AUTH_TOKEN, httponly=True, samesite="lax", max_age=86400 * 7)
+        # Session cookies (no max_age) — cleared when the browser is closed
+        resp.set_cookie("granula_auth", _AUTH_TOKEN, httponly=True, samesite="lax")
+        resp.set_cookie("granula_sid", sid, httponly=True, samesite="lax")
         return resp
     return HTMLResponse(_LOGIN_HTML.replace("{ERROR}", '<div class="err">Invalid password. Please try again.</div>'), status_code=401)
 
 
 @app.get("/logout")
-def logout():
+def logout(request: Request):
+    sid = request.cookies.get("granula_sid")
+    if sid:
+        _delete_session(sid)
     resp = RedirectResponse(url="/login", status_code=302)
     resp.delete_cookie("granula_auth")
+    resp.delete_cookie("granula_sid")
     return resp
 
 # ─── In-memory Workspace State ──────────────────────────────────────────────
@@ -246,7 +269,61 @@ class WorkspaceState:
         return newest, f"default: latest dataset '{self.datasets[newest]['name']}' (ID={newest})"
 
 
-ws = WorkspaceState()
+_SESSION_TTL = 86400  # 24h idle cleanup
+_sessions_lock = threading.Lock()
+_sessions: Dict[str, WorkspaceState] = {}
+_session_last_seen: Dict[str, float] = {}
+_default_ws = WorkspaceState()
+_current_ws: contextvars.ContextVar[WorkspaceState] = contextvars.ContextVar("current_ws", default=_default_ws)
+
+
+def _prune_sessions_locked(now: float) -> None:
+    stale = [sid for sid, ts in _session_last_seen.items() if now - ts > _SESSION_TTL]
+    for sid in stale:
+        _sessions.pop(sid, None)
+        _session_last_seen.pop(sid, None)
+
+
+def _create_fresh_session(sid: str) -> WorkspaceState:
+    now = time.time()
+    with _sessions_lock:
+        _prune_sessions_locked(now)
+        state = WorkspaceState()
+        _sessions[sid] = state
+        _session_last_seen[sid] = now
+        return state
+
+
+def _get_or_create_session(sid: str) -> WorkspaceState:
+    now = time.time()
+    with _sessions_lock:
+        _prune_sessions_locked(now)
+        state = _sessions.get(sid)
+        if state is None:
+            state = WorkspaceState()
+            _sessions[sid] = state
+        _session_last_seen[sid] = now
+        return state
+
+
+def _delete_session(sid: str) -> None:
+    with _sessions_lock:
+        _sessions.pop(sid, None)
+        _session_last_seen.pop(sid, None)
+
+
+class _SessionWorkspaceProxy:
+    def __getattr__(self, name: str):
+        return getattr(_current_ws.get(), name)
+
+    def __setattr__(self, name: str, value: Any):
+        setattr(_current_ws.get(), name, value)
+
+    def __delattr__(self, name: str):
+        delattr(_current_ws.get(), name)
+
+
+ws = _SessionWorkspaceProxy()
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
