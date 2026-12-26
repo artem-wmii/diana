@@ -2617,15 +2617,30 @@ def analytics_plot(ds_id: int, plot_type: str):
 # ─── Routes: AI Assistant ───────────────────────────────────────────────────
 
 WEB_TOOLS_SCHEMA = [
-    {"type": "function", "function": {"name": "list_data_files", "description": "Lists available data files in DATA/."}},
-    {"type": "function", "function": {"name": "load_data_file", "description": "Loads a data file from DATA/ into the workspace.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}}, "required": ["filename"]}}},
-    {"type": "function", "function": {"name": "get_loaded_datasets", "description": "Lists all datasets loaded in the workspace."}},
-    {"type": "function", "function": {"name": "run_train_test", "description": "Trains and evaluates a classifier using train/test split.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "clf_name": {"type": "string"}, "test_size": {"type": "number"}}}}},
-    {"type": "function", "function": {"name": "run_cross_validation", "description": "Runs k-fold cross validation.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "clf_name": {"type": "string"}, "k": {"type": "integer"}}}}},
-    {"type": "function", "function": {"name": "run_benchmark", "description": "Benchmarks all 7 classifiers on a dataset.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "test_size": {"type": "number"}}}}},
-    {"type": "function", "function": {"name": "run_preprocessing", "description": "Preprocesses a dataset (minmax, zscore, discretize).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "method": {"type": "string", "enum": ["minmax", "zscore", "discretize"]}, "bins": {"type": "integer"}}}}},
-    {"type": "function", "function": {"name": "run_granulation", "description": "Reduces dataset via granulation (standard or cd).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "gran_type": {"type": "string", "enum": ["standard", "cd"]}, "bins": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "list_data_files", "description": "Lists available dataset files in DATA/."}},
+    {"type": "function", "function": {"name": "load_data_file", "description": "Loads a dataset file from DATA/ into the workspace.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}}, "required": ["filename"]}}},
+    {"type": "function", "function": {"name": "get_loaded_datasets", "description": "Lists all datasets and model nodes loaded in the workspace."}},
+    {"type": "function", "function": {"name": "split_dataset", "description": "Splits a dataset into train and test nodes.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "test_size": {"type": "number", "description": "Fraction for test set (default 0.3)."}}}}},
+    {"type": "function", "function": {"name": "dataset_op", "description": "Runs a dataset operation: balance, dedup, sample, filter, merge, rename, or delete.", "parameters": {"type": "object", "properties": {"op": {"type": "string", "enum": ["balance", "dedup", "sample", "filter", "merge", "rename", "delete"]}, "dataset_id": {"type": "integer"}, "second_dataset_id": {"type": "integer"}, "fraction": {"type": "number"}, "class_value": {"type": "string"}, "new_name": {"type": "string"}}, "required": ["op"]}}},
+    {"type": "function", "function": {"name": "run_train_test", "description": "Trains and evaluates a classifier using a single dataset split.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "clf_name": {"type": "string"}, "test_size": {"type": "number"}}}}},
+    {"type": "function", "function": {"name": "classify_pair", "description": "Trains on train_dataset_id and classifies test_dataset_id. Supports standard classifiers and CSG, CSG-B, CSG-EPS. Automatically aligns preprocessing and runs integrity/leakage checks.", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "test_dataset_id": {"type": "integer"}, "clf_name": {"type": "string", "description": "e.g. 'random forest', 'csg', 'csg-b', 'csg-eps', 'svm', 'knn', 'logistic regression', 'decision tree', 'gradient boosting', 'naive bayes'"}}, "required": ["train_dataset_id", "test_dataset_id"]}}},
+    {"type": "function", "function": {"name": "run_cross_validation", "description": "Runs stratified k-fold cross validation.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "clf_name": {"type": "string"}, "k": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "run_loo", "description": "Runs Leave-One-Out validation (for datasets <= 250 rows).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "clf_name": {"type": "string"}}}}},
+    {"type": "function", "function": {"name": "run_benchmark", "description": "Benchmarks all 10 classifiers (7 sklearn + CSG, CSG-B, CSG-EPS).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "test_size": {"type": "number"}}}}},
+    {"type": "function", "function": {"name": "run_automl_report", "description": "Runs a full AutoML report (benchmark, imbalance ratio, top features, noise stress test, recommendations).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "run_rfe", "description": "Runs Recursive Feature Elimination and returns accuracy vs feature count.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "run_noise_test", "description": "Runs Gaussian Noise Stress Test across all 10 classifiers and identifies the most robust one.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "run_whatif", "description": "Runs What-If prediction simulator on a dataset with optional feature value overrides.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "clf_name": {"type": "string"}, "values": {"type": "object"}}}}},
+    {"type": "function", "function": {"name": "run_hypothesis_tests", "description": "Runs per-feature ANOVA F-tests across classes.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "run_feature_importance", "description": "Computes Random Forest feature importances.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "run_preprocessing", "description": "Preprocesses a dataset (minmax, zscore, discretize) and stores fitted transform for auto-alignment.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "method": {"type": "string", "enum": ["minmax", "zscore", "discretize"]}, "bins": {"type": "integer"}}}}},
     {"type": "function", "function": {"name": "run_outlier_detection", "description": "Removes outliers via Isolation Forest.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "contamination": {"type": "number"}}}}},
+    {"type": "function", "function": {"name": "cgran_granulate", "description": "Granulates a dataset using c-Granules / ERGR modes (STD, CD, HOM, I-NOV, I-REL, I-GUARD, I-ADAPT, I-CM, I-LISTEN).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "mode": {"type": "string", "enum": ["STD", "CD", "HOM", "I-NOV", "I-REL", "I-GUARD", "I-ADAPT", "I-CM", "I-LISTEN"]}, "radius": {"type": "number"}, "shared": {"type": "boolean"}}}}},
+    {"type": "function", "function": {"name": "cgran_ensemble", "description": "Runs ERGR granule committee ensemble with any of the 9 granulation modes and 4 CSG variants (CSG, CSG-M, CSG-B, CSG-EPS).", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "test_dataset_id": {"type": "integer"}, "mode": {"type": "string", "enum": ["STD", "CD", "HOM", "I-NOV", "I-REL", "I-GUARD", "I-ADAPT", "I-CM", "I-LISTEN"]}, "csg_variant": {"type": "string", "enum": ["CSG", "CSG-M", "CSG-B", "CSG-EPS"]}, "n_seeds": {"type": "integer"}, "radius": {"type": "number"}, "memory": {"type": "boolean"}}}}},
+    {"type": "function", "function": {"name": "cgran_compare_all", "description": "Compares all 9 granulation methods with ensemble accuracy, reduction, purity, and iteration curves.", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "n_seeds": {"type": "integer"}, "radius": {"type": "number"}, "memory": {"type": "boolean"}}}}},
+    {"type": "function", "function": {"name": "cgran_radius_sweep", "description": "Sweeps fixed-radius methods (STD vs CD) across radii 0.2..0.95 (Balanced Accuracy, Reduction, Combined Score).", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "memory": {"type": "boolean"}}}}},
+    {"type": "function", "function": {"name": "cgran_interactivity_study", "description": "Compares base methods (HOM, CD, STD) against their interactive and CSG-B variants.", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "n_seeds": {"type": "integer"}, "memory": {"type": "boolean"}}}}},
+    {"type": "function", "function": {"name": "run_granulation", "description": "Alias for classic bin granulation.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "gran_type": {"type": "string", "enum": ["standard", "cd"]}, "bins": {"type": "integer"}}}}},
     {"type": "function", "function": {"name": "run_rst_analysis", "description": "Computes Rough Set Theory gamma, core, reduct, and attribute significance.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}}}}},
 ]
 
@@ -2643,8 +2658,10 @@ def ai_chat(req: ChatReq):
         ws.ai_messages.append({
             "role": "system",
             "content": (
-                "You are Granula Web AI. Reply in English unless asked otherwise. "
-                "When the user omits parameters (dataset_id, clf_name, test_size, k, bins, method, contamination), "
+                "You are Granula Web AI. You can execute ANY modeling, preprocessing, dataset operation, "
+                "c-Granules/ERGR granulation (STD, CD, HOM, I-NOV, I-REL, I-GUARD, I-ADAPT, I-CM, I-LISTEN), "
+                "CSG classifier (CSG, CSG-M, CSG-B, CSG-EPS), AutoML, RFE, Noise Stress Test, What-If, and ANOVA pipeline. "
+                "Reply in the user's language. When the user omits parameters (dataset_id, clf_name, test_size, k, mode, n_seeds, etc.), "
                 "ALWAYS use sensible defaults and explicitly tell the user which defaults were used."
             ),
         })
@@ -2652,7 +2669,14 @@ def ai_chat(req: ChatReq):
     client = OpenAI(api_key=api_key)
     tools_used = []
 
-    for _ in range(8):
+    def _strip_png(obj):
+        if isinstance(obj, dict):
+            return {k: ("[image omitted]" if k.endswith("_png") or k == "plots" else _strip_png(v)) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_strip_png(x) for x in obj]
+        return obj
+
+    for _ in range(10):
         resp = client.chat.completions.create(
             model="gpt-4o",
             messages=ws.ai_messages,
@@ -2675,21 +2699,70 @@ def ai_chat(req: ChatReq):
                     out = load_dataset(LoadFileReq(**args))
                 elif fn == "get_loaded_datasets":
                     out = list_datasets()
+                elif fn == "split_dataset":
+                    ds_id, note = ws.resolve_id(args.get("dataset_id"))
+                    out = {"result": split_dataset(ds_id, SplitReq(test_size=args.get("test_size", 0.3))), "note": note}
+                elif fn == "dataset_op":
+                    op = args.get("op")
+                    ds_id, note = ws.resolve_id(args.get("dataset_id"))
+                    if op == "balance":
+                        out = {"result": balance_dataset(ds_id), "note": note}
+                    elif op == "dedup":
+                        out = {"result": dedup_dataset(ds_id), "note": note}
+                    elif op == "sample":
+                        out = {"result": sample_dataset(ds_id, SampleReq(fraction=args.get("fraction", 0.5))), "note": note}
+                    elif op == "filter":
+                        out = {"result": filter_dataset(ds_id, FilterReq(class_value=str(args.get("class_value", "")))), "note": note}
+                    elif op == "merge":
+                        out = merge_datasets(MergeReq(dataset_id_1=ds_id, dataset_id_2=int(args["second_dataset_id"])))
+                    elif op == "rename":
+                        out = rename_dataset(ds_id, RenameReq(name=args.get("new_name", f"DS-{ds_id}")))
+                    elif op == "delete":
+                        out = delete_dataset(ds_id)
+                    else:
+                        out = {"error": f"Unknown dataset_op: {op}"}
                 elif fn == "run_train_test":
                     out = run_train_test(TrainTestReq(**args))
+                elif fn == "classify_pair":
+                    out = classify_pair(ClassifyPairReq(**args))
                 elif fn == "run_cross_validation":
                     out = run_cross_val(CrossValReq(**args))
+                elif fn == "run_loo":
+                    out = run_loo(LooReq(**args))
                 elif fn == "run_benchmark":
                     out = run_benchmark(BenchmarkReq(**args))
+                elif fn == "run_automl_report":
+                    out = automl_report(RstReq(dataset_id=args.get("dataset_id")))
+                elif fn == "run_rfe":
+                    out = run_rfe(RstReq(dataset_id=args.get("dataset_id")))
+                elif fn == "run_noise_test":
+                    out = run_noise_test(RstReq(dataset_id=args.get("dataset_id")))
+                elif fn == "run_whatif":
+                    out = run_whatif(WhatIfReq(**args))
+                elif fn == "run_hypothesis_tests":
+                    ds_id, note = ws.resolve_id(args.get("dataset_id"))
+                    out = {"result": hypothesis_tests(ds_id), "note": note}
+                elif fn == "run_feature_importance":
+                    out = feature_importance(RstReq(dataset_id=args.get("dataset_id")))
                 elif fn == "run_preprocessing":
                     ds_id, note = ws.resolve_id(args.get("dataset_id"))
                     out = {"result": preprocess_dataset(ds_id, PreprocessReq(method=args.get("method", "minmax"), bins=args.get("bins", 5))), "note": note}
-                elif fn == "run_granulation":
-                    ds_id, note = ws.resolve_id(args.get("dataset_id"))
-                    out = {"result": granulate_dataset(ds_id, GranulateReq(gran_type=args.get("gran_type", "standard"), bins=args.get("bins", 5))), "note": note}
                 elif fn == "run_outlier_detection":
                     ds_id, note = ws.resolve_id(args.get("dataset_id"))
                     out = {"result": remove_outliers(ds_id, OutliersReq(contamination=args.get("contamination", 0.05))), "note": note}
+                elif fn == "cgran_granulate":
+                    out = cgran_granulate(CGranReq(**args))
+                elif fn == "cgran_ensemble":
+                    out = cgran_ensemble(CGranEnsembleReq(**args))
+                elif fn == "cgran_compare_all":
+                    out = cgran_compare_all(CGranEnsembleReq(**args))
+                elif fn == "cgran_radius_sweep":
+                    out = cgran_radius_sweep(CGranEnsembleReq(**args))
+                elif fn == "cgran_interactivity_study":
+                    out = cgran_interactivity_study(CGranEnsembleReq(**args))
+                elif fn == "run_granulation":
+                    ds_id, note = ws.resolve_id(args.get("dataset_id"))
+                    out = {"result": granulate_dataset(ds_id, GranulateReq(gran_type=args.get("gran_type", "standard"), bins=args.get("bins", 5))), "note": note}
                 elif fn == "run_rst_analysis":
                     out = rst_analyze(RstReq(**args))
                 else:
@@ -2701,10 +2774,10 @@ def ai_chat(req: ChatReq):
                 "role": "tool",
                 "tool_call_id": tc.id,
                 "name": fn,
-                "content": json.dumps(out, ensure_ascii=False),
+                "content": json.dumps(_strip_png(out), ensure_ascii=False),
             })
 
-    return {"reply": "Osiągnięto maksymalną liczbę wywołań narzędzi.", "tools_used": tools_used}
+    return {"reply": "Reached maximum number of tool call iterations.", "tools_used": tools_used}
 
 
 if __name__ == "__main__":
