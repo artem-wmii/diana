@@ -1650,6 +1650,9 @@
       if (e.key === 'Delete' && (state.selectedIds.size > 0 || state.activeId)) {
         const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (document.getElementById('tab-canvas').classList.contains('hidden')) return;
+        if (document.querySelector('.modal-backdrop.open')) return;
+        if (document.getElementById('aiDrawer') && document.getElementById('aiDrawer').contains(document.activeElement)) return;
         e.preventDefault();
         if (state.selectedIds.size > 1) deleteSelectedNodes();
         else opDelete(state.activeId || Array.from(state.selectedIds)[0]);
@@ -2129,7 +2132,7 @@
       try { const id = requireActive(); const r = await api(`/api/datasets/${id}/dedup`, { method: 'POST' }); state.activeId = r.dataset.id; await refreshDatasets(); setStatus(`Usunięto ${r.removed_duplicates} duplikatów.`); } catch (e) { setStatus('Błąd: ' + e.message); }
     }
     async function opDelete(targetId = null) {
-      try { const id = targetId || requireActive(); await api(`/api/datasets/${id}`, { method: 'DELETE' }); if (state.activeId === id) state.activeId = null; await refreshDatasets(); setStatus(`Usunięto węzeł #${id}.`); } catch (e) { setStatus('Błąd: ' + e.message); }
+      try { const id = targetId || requireActive(); await api(`/api/datasets/${id}`, { method: 'DELETE' }); if (state.activeId === id) state.activeId = null; await refreshDatasets(); setStatus(`Deleted node #${id}.`); } catch (e) { setStatus('Error: ' + e.message); }
     }
     function opExportCsv() {
       try { const id = requireActive(); window.open(`/api/datasets/${id}/export`, '_blank'); } catch (e) { setStatus('Błąd: ' + e.message); }
