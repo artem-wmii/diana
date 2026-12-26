@@ -1244,16 +1244,22 @@ def cgran_compare_all(req: CGranEnsembleReq):
     ax_cd.set_title(f"CD Ensemble vs CD + Interactive Hybrids — {entry['name']}")
     cd_hybrid_png = fig_to_base64(fig_cd)
 
-    return {
+    result = {
         "dataset": entry["name"],
         "best_mode": best_row["mode"],
         "best_accuracy": best_row["best"],
+        "accuracy": best_row["best"],
+        "f1_weighted": best_row["best"],
         "rows": rows,
         "plot_png": plot_png,
         "iter_compare_png": iter_compare_png,
         "cd_hybrid_png": cd_hybrid_png,
+        "is_compare_all": True,
         "note": note,
     }
+    ws.add_model_node(f"Compare Gran. ({best_row['mode']})", ds_id, result)
+    ws.add_history({"action": "cgran_compare_all", "dataset": entry["name"], "best_mode": best_row["mode"], "accuracy": best_row["best"]})
+    return result
 
 
 def _reflect_interactive(env, base_mode: str, i_mode: str, seed: int, r: Optional[float] = None):

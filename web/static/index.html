@@ -1298,35 +1298,39 @@
       } catch (e) { setStatus('Error: ' + e.message); }
     }
 
+    function _renderCompareAllHtml(r) {
+      let html = `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Best Method</span><span class="kpi-val">${r.best_mode}</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Best Accuracy</span><span class="kpi-val">${fmtPct(r.best_accuracy)}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Methods</span><span class="kpi-val">${r.rows.length}</span></div>
+      </div>`;
+      html += `<img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plot_png}" />`;
+      if (r.iter_compare_png) {
+        html += `<div class="res-subtitle">Iteration-by-Iteration: Random Granules (dashed) vs Interactive Ensembles (solid)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.iter_compare_png}" />`;
+      }
+      if (r.cd_hybrid_png) {
+        html += `<div class="res-subtitle">CD Ensemble vs CD + Interactive Hybrids (50/50 Probability Fusion)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.cd_hybrid_png}" />`;
+      }
+      html += `<table><thead><tr><th>Mode</th><th>AVG</th><th>PL</th><th>POSS-S</th><th>SPA</th><th>Reduction</th><th>Purity</th><th>Protos</th><th>ms</th></tr></thead><tbody>`;
+      r.rows.forEach(row => {
+        const star = row.mode === r.best_mode ? '🥇 ' : '';
+        html += `<tr><td><strong>${star}${row.mode}</strong></td><td>${fmtPct(row.AVG)}</td><td>${fmtPct(row.PL)}</td><td>${fmtPct(row.POSS_S)}</td><td>${fmtPct(row.SPA)}</td><td>${row.reduction_pct}%</td><td>${row.purity_pct}%</td><td>${row.n_proto}</td><td>${row.time_ms}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      return html;
+    }
+
     async function runCgranCompareAll(dsId = null) {
       let id;
       try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
       try {
-        setStatus('Comparing all 6 granulation methods (STD, CD, HOM, I-NOV, I-REL, I-GUARD)...');
+        setStatus('Comparing granulation methods...');
         const r = await api('/api/cgran/compare-all', {
           method: 'POST', headers: {'Content-Type':'application/json'},
           body: JSON.stringify({ train_dataset_id: id, n_seeds: 50, radius: 0.7, memory: true })
         });
-        let html = `<div class="kpi-row">
-          <div class="kpi-card ok"><span class="kpi-label">Best Method</span><span class="kpi-val">${r.best_mode}</span></div>
-          <div class="kpi-card accent"><span class="kpi-label">Best Accuracy</span><span class="kpi-val">${fmtPct(r.best_accuracy)}</span></div>
-          <div class="kpi-card"><span class="kpi-label">Methods</span><span class="kpi-val">${r.rows.length}</span></div>
-        </div>`;
-        html += `<img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plot_png}" />`;
-        if (r.iter_compare_png) {
-          html += `<div class="res-subtitle">Iteration-by-Iteration: Random Granules (dashed) vs Interactive Ensembles (solid)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.iter_compare_png}" />`;
-        }
-        if (r.cd_hybrid_png) {
-          html += `<div class="res-subtitle">CD Ensemble vs CD + Interactive Hybrids (50/50 Probability Fusion)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.cd_hybrid_png}" />`;
-        }
-        html += `<table><thead><tr><th>Mode</th><th>AVG</th><th>PL</th><th>POSS-S</th><th>SPA</th><th>Reduction</th><th>Purity</th><th>Protos</th><th>ms</th></tr></thead><tbody>`;
-        r.rows.forEach(row => {
-          const star = row.mode === r.best_mode ? '🥇 ' : '';
-          html += `<tr><td><strong>${star}${row.mode}</strong></td><td>${fmtPct(row.AVG)}</td><td>${fmtPct(row.PL)}</td><td>${fmtPct(row.POSS_S)}</td><td>${fmtPct(row.SPA)}</td><td>${row.reduction_pct}%</td><td>${row.purity_pct}%</td><td>${row.n_proto}</td><td>${row.time_ms}</td></tr>`;
-        });
-        html += `</tbody></table>`;
-        openResultModal(`📊 Compare granulation methods — ${r.dataset}`, html);
-        setStatus(`Compare all done: best ${r.best_mode} (${fmtPct(r.best_accuracy)})`);
+        await refreshDatasets();
+        setStatus(`Compare done: best ${r.best_mode} (${fmtPct(r.best_accuracy)}) — double-click icon to view charts`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }
 
@@ -1913,9 +1917,13 @@
           e.stopPropagation();
           state.activeId = ds.id;
           if (ds.kind === 'model' && ds.metrics) {
-            renderMlResult(ds.metrics);
-            openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
-            setStatus(`Otwarto wynik modelu: ${ds.name}`);
+            if (ds.metrics.is_compare_all) {
+              openResultModal(`📊 Compare granulation methods — ${ds.metrics.dataset}`, _renderCompareAllHtml(ds.metrics));
+            } else {
+              renderMlResult(ds.metrics);
+              openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
+            }
+            setStatus(`Opened result: ${ds.name}`);
           } else {
             document.querySelector('[data-tab="table"]').click();
             loadDatasetDetail(ds.id);
