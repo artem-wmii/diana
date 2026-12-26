@@ -2661,6 +2661,13 @@ def ai_chat(req: ChatReq):
         }
 
     if not ws.ai_messages:
+        kb_text = ""
+        kb_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "KNOWLEDGE_BASE.md")
+        if os.path.isfile(kb_path):
+            try:
+                kb_text = open(kb_path, "r", encoding="utf-8").read()
+            except Exception:
+                kb_text = ""
         ws.ai_messages.append({
             "role": "system",
             "content": (
@@ -2669,6 +2676,7 @@ def ai_chat(req: ChatReq):
                 "CSG classifier (CSG, CSG-M, CSG-B, CSG-EPS), AutoML, RFE, Noise Stress Test, What-If, and ANOVA pipeline. "
                 "Reply in the user's language. When the user omits parameters (dataset_id, clf_name, test_size, k, mode, n_seeds, etc.), "
                 "ALWAYS use sensible defaults and explicitly tell the user which defaults were used."
+                + (f"\n\nAPPLICATION KNOWLEDGE BASE:\n{kb_text}" if kb_text else "")
             ),
         })
     ws.ai_messages.append({"role": "user", "content": req.message})
