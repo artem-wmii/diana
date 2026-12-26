@@ -1566,7 +1566,8 @@ def cgran_interactivity_study(req: CGranEnsembleReq):
     cd_png, cd_rows = make_radius_chart("CD")
     std_png, std_rows = make_radius_chart("STD")
 
-    return {
+    result = {
+        "is_interactivity_study": True,
         "dataset": entry["name"],
         "n_seeds": n_seeds,
         "hom_rows": hom_rows,
@@ -1575,6 +1576,8 @@ def cgran_interactivity_study(req: CGranEnsembleReq):
         "plots": {"hom": hom_png, "cd": cd_png, "std": std_png},
         "note": note,
     }
+    ws.add_model_node("Interactivity Study", ds_id, result)
+    return result
 
 
 @app.post("/api/cgran/radius-sweep")
@@ -1649,7 +1652,8 @@ def cgran_radius_sweep(req: CGranEnsembleReq):
     best_red = max(rows, key=lambda x: x["reduction_pct"])
     best_comb = max(rows, key=lambda x: x["combined"])
     rows.sort(key=lambda x: x["combined"], reverse=True)
-    return {
+    result = {
+        "is_radius_sweep": True,
         "dataset": entry["name"],
         "best_balanced": best_bal,
         "best_reduction": best_red,
@@ -1658,28 +1662,41 @@ def cgran_radius_sweep(req: CGranEnsembleReq):
         "plot_png": plot_png,
         "note": note,
     }
+    ws.add_model_node(f"Radius Sweep ({best_comb['mode']} r={best_comb['radius']})", ds_id, result)
+    return result
 
 
 @app.get("/api/workspace/export")
 def export_workspace():
-    payload = {
-        "datasets": [
-            {
-                "id": e["id"],
-                "name": e["name"],
-                "parent_id": e["parent_id"],
-                "parent_ids": e.get("parent_ids") or ([e["parent_id"]] if e.get("parent_id") else []),
-                "kind": e["kind"],
-                "metrics": e.get("metrics"),
-                "x": e["x"],
-                "y": e["y"],
-                "columns": [str(c) for c in e["df"].columns] if e.get("df") is not None else [],
-                "rows": e["df"].values.tolist() if e.get("df") is not None else [],
-            }
-            for e in ws.datasets.values()
-        ]
-    }
-    return JSONResponse(content=payload)
+    items = []
+    for e in ws.datasets.values():
+        df = e.get("df")
+        if df is not None:
+            clean_df = df.where(pd.notnull(df), None)
+            cols = [str(c) for c in clean_df.columns]
+            rows = clean_df.values.tolist()
+        else:
+            cols, rows = [], []
+        items.append({
+            "id": e["id"],
+            "name": e["name"],
+            "parent_id": e["parent_id"],
+            "parent_ids": e.get("parent_ids") or ([e["parent_id"]] if e.get("parent_id") else []),
+            "kind": e["kind"],
+            "metrics": e.get("metrics"),
+            "x": e["x"],
+            "y": e["y"],
+            "created_at": e.get("created_at"),
+            "columns": cols,
+            "rows": rows,
+        })
+    payload = {"datasets": items}
+    fname = f"granula-workspace-{datetime.now().strftime('%Y-%m-%d_%H-%M')}.json"
+    return Response(
+        content=json.dumps(payload, ensure_ascii=False),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
 
 
 @app.post("/api/workspace/import")
@@ -2185,13 +2202,16 @@ def run_noise_test(req: RstReq):
     ax.grid(True, linestyle="--", alpha=0.25, color="#64748b")
     ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
     ax.set_title(f"Noise Stress Test (All Classifiers) — {entry['name']}")
-    return {
+    result = {
+        "is_noise_test": True,
         "dataset": entry["name"],
         "most_robust": ranking[0]["classifier"],
         "ranking": ranking,
         "plot_png": fig_to_base64(fig),
         "note": note,
     }
+    ws.add_model_node(f"Noise Test ({ranking[0]['classifier']})", ds_id, result)
+    return result
 
 
 @app.post("/api/ml/automl-report")
@@ -2276,7 +2296,8 @@ def automl_report(req: RstReq):
     if df.shape[1] > 20:
         recs.append("High feature count. Consider RFE or Granulation to reduce complexity.")
 
-    return {
+    result = {
+        "is_automl_report": True,
         "dataset": entry["name"],
         "rows": int(df.shape[0]),
         "features": int(df.shape[1] - 1),
@@ -2290,6 +2311,8 @@ def automl_report(req: RstReq):
         "plots": {"benchmark": bench_png, "cm": cm_png, "features": feat_png, "noise": noise_res["plot_png"]},
         "note": note,
     }
+    ws.add_model_node(f"AutoML Report ({best_name})", ds_id, result)
+    return result
 
 
 @app.post("/api/analytics/{ds_id}/hypothesis-tests")
@@ -2724,7 +2747,7 @@ WEB_TOOLS_SCHEMA = [
     {"type": "function", "function": {"name": "run_preprocessing", "description": "Preprocesses a dataset (minmax, zscore, discretize) and stores fitted transform for auto-alignment.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "method": {"type": "string", "enum": ["minmax", "zscore", "discretize"]}, "bins": {"type": "integer"}}}}},
     {"type": "function", "function": {"name": "run_outlier_detection", "description": "Removes outliers via Isolation Forest.", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "contamination": {"type": "number"}}}}},
     {"type": "function", "function": {"name": "cgran_granulate", "description": "Granulates a dataset using c-Granules / ERGR modes (STD, CD, HOM, I-NOV, I-REL, I-GUARD, I-ADAPT, I-CM, I-LISTEN).", "parameters": {"type": "object", "properties": {"dataset_id": {"type": "integer"}, "mode": {"type": "string", "enum": ["STD", "CD", "HOM", "I-NOV", "I-REL", "I-GUARD", "I-ADAPT", "I-CM", "I-LISTEN"]}, "radius": {"type": "number"}, "shared": {"type": "boolean"}}}}},
-    {"type": "function", "function": {"name": "cgran_ensemble", "description": "Runs ERGR granule committee ensemble with any of the 9 granulation modes and 4 CSG variants (CSG, CSG-M, CSG-B, CSG-EPS).", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "test_dataset_id": {"type": "integer"}, "mode": {"type": "string", "enum": ["STD", "CD", "HOM", "I-NOV", "I-REL", "I-GUARD", "I-ADAPT", "I-CM", "I-LISTEN"]}, "csg_variant": {"type": "string", "enum": ["CSG", "CSG-M", "CSG-B", "CSG-EPS"]}, "n_seeds": {"type": "integer"}, "radius": {"type": "number"}, "memory": {"type": "boolean"}}}}},
+    {"type": "function", "function": {"name": "cgran_ensemble", "description": "Runs ERGR granule committee ensemble ONCE and returns ALL 4 aggregation operators (AVG, PL, POSS-S, SPA) together in a single call — do NOT call it separately for each operator. Supports any of the 9 granulation modes and 4 CSG variants (CSG, CSG-M, CSG-B, CSG-EPS).", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "test_dataset_id": {"type": "integer"}, "mode": {"type": "string", "enum": ["STD", "CD", "HOM", "I-NOV", "I-REL", "I-GUARD", "I-ADAPT", "I-CM", "I-LISTEN"]}, "csg_variant": {"type": "string", "enum": ["CSG", "CSG-M", "CSG-B", "CSG-EPS"]}, "n_seeds": {"type": "integer"}, "radius": {"type": "number"}, "memory": {"type": "boolean"}}}}},
     {"type": "function", "function": {"name": "cgran_compare_all", "description": "Compares all 9 granulation methods with ensemble accuracy, reduction, purity, and iteration curves.", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "n_seeds": {"type": "integer"}, "radius": {"type": "number"}, "memory": {"type": "boolean"}}}}},
     {"type": "function", "function": {"name": "cgran_radius_sweep", "description": "Sweeps fixed-radius methods (STD vs CD) across radii 0.2..0.95 (Balanced Accuracy, Reduction, Combined Score).", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "memory": {"type": "boolean"}}}}},
     {"type": "function", "function": {"name": "cgran_interactivity_study", "description": "Compares base methods (HOM, CD, STD) against their interactive and CSG-B variants.", "parameters": {"type": "object", "properties": {"train_dataset_id": {"type": "integer"}, "n_seeds": {"type": "integer"}, "memory": {"type": "boolean"}}}}},
@@ -2766,6 +2789,8 @@ def ai_chat(req: ChatReq):
                 "actively consider the all-in-one tools: cgran_compare_all (Compare granulation methods), cgran_radius_sweep, "
                 "cgran_interactivity_study, run_benchmark, run_automl_report, or run_noise_test — you do NOT need to call split_dataset "
                 "before these all-in-one tools, as they handle their own internal splitting/evaluation. "
+                "When the user names a dataset that is not yet loaded, ALWAYS call list_data_files first instead of guessing an extension like .csv (e.g. heart is heart.dat). "
+                "Do not call the same modeling tool twice with identical parameters in a single turn. "
                 "Never use the Polish word 'granulat' — always use 'granula' / 'granule'. "
                 "Reply in the user's language. When the user omits parameters (dataset_id, clf_name, test_size, k, mode, radius, n_seeds, etc.), "
                 "ALWAYS use sensible defaults and explicitly tell the user which defaults were used."
@@ -2775,6 +2800,7 @@ def ai_chat(req: ChatReq):
     ws.ai_messages.append({"role": "user", "content": req.message})
     client = OpenAI(api_key=api_key)
     tools_used = []
+    seen_calls: Dict[str, Any] = {}
 
     def _strip_png(obj):
         if isinstance(obj, dict):
@@ -2782,6 +2808,37 @@ def ai_chat(req: ChatReq):
         if isinstance(obj, list):
             return [_strip_png(x) for x in obj]
         return obj
+
+    def _sanitize_ai_messages(msgs):
+        out = []
+        i = 0
+        while i < len(msgs):
+            m = msgs[i]
+            tcs = m.get("tool_calls") if isinstance(m, dict) else getattr(m, "tool_calls", None)
+            if tcs:
+                expected = {tc["id"] if isinstance(tc, dict) else tc.id for tc in tcs}
+                j = i + 1
+                got = set()
+                while j < len(msgs):
+                    nm = msgs[j]
+                    nrole = nm.get("role") if isinstance(nm, dict) else getattr(nm, "role", None)
+                    if nrole != "tool":
+                        break
+                    tid = nm.get("tool_call_id") if isinstance(nm, dict) else getattr(nm, "tool_call_id", None)
+                    if tid:
+                        got.add(tid)
+                    j += 1
+                if not expected.issubset(got):
+                    i = j
+                    continue
+                out.extend(msgs[i:j])
+                i = j
+            else:
+                out.append(m)
+                i += 1
+        return out
+
+    ws.ai_messages = _sanitize_ai_messages(ws.ai_messages)
 
     for _ in range(12):
         resp = client.chat.completions.create(
@@ -2797,13 +2854,35 @@ def ai_chat(req: ChatReq):
 
         for tc in msg.tool_calls:
             fn = tc.function.name
-            tools_used.append(fn)
             try:
                 args = json.loads(tc.function.arguments) if tc.function.arguments else {}
+                dedup_key = f"{fn}:{json.dumps(args, sort_keys=True)}"
+                if fn != "list_data_files" and fn != "get_loaded_datasets" and dedup_key in seen_calls:
+                    out = seen_calls[dedup_key]
+                    ws.ai_messages.append({
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "name": fn,
+                        "content": json.dumps(_strip_png(out), ensure_ascii=False),
+                    })
+                    continue
+                tools_used.append(fn)
                 if fn == "list_data_files":
                     out = list_data_files()
                 elif fn == "load_data_file":
-                    out = load_dataset(LoadFileReq(**args))
+                    req_fn = str(args.get("filename", "")).strip()
+                    available = list_data_files().get("files", [])
+                    if req_fn not in available:
+                        stem = os.path.splitext(req_fn)[0].lower()
+                        exact_stem = [f for f in available if os.path.splitext(f)[0].lower() == stem]
+                        partial = [f for f in available if stem and stem in f.lower()]
+                        if len(exact_stem) == 1:
+                            req_fn = exact_stem[0]
+                        elif len(partial) == 1:
+                            req_fn = partial[0]
+                        elif exact_stem:
+                            req_fn = exact_stem[0]
+                    out = load_dataset(LoadFileReq(filename=req_fn))
                 elif fn == "get_loaded_datasets":
                     out = list_datasets()
                 elif fn == "split_dataset":
@@ -2874,6 +2953,7 @@ def ai_chat(req: ChatReq):
                     out = rst_analyze(RstReq(**args))
                 else:
                     out = {"error": f"Unknown tool: {fn}"}
+                seen_calls[dedup_key] = out
             except Exception as e:
                 out = {"error": str(e)}
 

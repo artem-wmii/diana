@@ -496,6 +496,7 @@
         <button class="tab" data-tab="analytics">Analytics & Plots</button>
         <button class="tab hidden" data-tab="rst">Rough Sets (RST)</button>
         <button class="tab" data-tab="ergrstudy">📊 ERGR Study</button>
+        <button class="tab" data-tab="extclfstudy">🧪 External Clf Study</button>
         <button class="tab" data-tab="history" id="historyTabBtn">History & Logs</button>
       </nav>
 
@@ -508,6 +509,7 @@
               <button onclick="zoomCanvas(0.15)" title="Zoom in">+</button>
               <button onclick="resetCanvasView()" title="Reset view">Reset</button>
               <button onclick="autoLayoutCanvas()" title="Auto-arrange nodes">↺ Auto-layout</button>
+              <button class="danger" onclick="clearWorkspace()" title="Clear all nodes from Workspace">🧹 Clear Workspace</button>
               <button id="compareModelsBtn" class="primary hidden" onclick="compareSelectedModels()" title="Compare selected model nodes">📊 Compare (0)</button>
               <button id="deleteSelectedBtn" class="danger hidden" onclick="deleteSelectedNodes()" title="Delete selected nodes">🗑️ Delete (0)</button>
             </div>
@@ -629,6 +631,13 @@
           <div class="card">
             <h3>📊 Precomputed ERGR Ensemble Study (35 Real Datasets × 50 iterations)</h3>
             <div id="ergrStudyContent"><div class="res-note">Loading precomputed study results...</div></div>
+          </div>
+        </section>
+
+        <section id="tab-extclfstudy" class="hidden">
+          <div class="card">
+            <h3>🧪 External Classifiers Study — SVM (RBF), KNN (k=5), Random Forest</h3>
+            <div id="extClfStudyContent"><div class="res-note">Loading precomputed study results...</div></div>
           </div>
         </section>
 
@@ -1037,6 +1046,7 @@
         document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
         if (btn.dataset.tab === 'history') refreshHistoryLogs();
         if (btn.dataset.tab === 'ergrstudy') loadErgrStudy();
+        if (btn.dataset.tab === 'extclfstudy') loadExtClfStudy();
         if (btn.dataset.tab === 'table' && state.activeId) loadDatasetDetail(state.activeId);
       });
     });
@@ -1100,9 +1110,10 @@
           <button style="padding:3px 9px;font-size:12px;" onclick="showErgrDatasetsList()">📂 Datasets: <strong>${d.n_datasets}</strong> (show list)</button>
           <span><strong>Classifiers:</strong> CSG-M (default) &amp; CSG-B (<code>-B</code> variants, 1/√count_c)</span>
           <span><strong>Aggregation:</strong> AVG (mean probability)</span>
-          <span><strong>Iterations:</strong> ${d.n_seeds} seeds per ensemble</span>
+          <span><strong>Split:</strong> 1× 70/30 stratified (random_state=42)</span>
+          <span><strong>Iterations:</strong> ${d.n_seeds} granulation seeds per ensemble</span>
           <span><strong>Fixed radius (STD/CD):</strong> r = ${d.fixed_radius}</span>
-          <span><strong>Generated:</strong> ${d.generated_at}</span>
+          <span><strong>Computed:</strong> ${d.generated_at}</span>
           <span class="ctx-help">Precomputed one-time reference study comparing each base method (HOM, STD, CD) against its interactive variants (+NOV, +GUARD, +CM, +LISTEN, CSG-B) across all datasets.</span>
         </div>`;
         html += `<div class="kpi-row">
@@ -1124,6 +1135,80 @@
         el.innerHTML = html;
       } catch (e) {
         el.innerHTML = `<div class="res-note">Could not load ERGR study: ${e.message}</div>`;
+      }
+    }
+
+    async function loadExtClfStudy(viewMode = 'all') {
+      const el = document.getElementById('extClfStudyContent');
+      try {
+        const res = await fetch('/static/ext_clf_study_results.json?v=' + Date.now());
+        if (!res.ok) {
+          el.innerHTML = '<div class="res-note">Study results are still being computed or not generated yet. Please check back in a moment.</div>';
+          return;
+        }
+        const d = await res.json();
+        const clfs = d.classifiers || ['SVM (RBF)', 'KNN (k=5)', 'Random Forest'];
+        const cb = '?v=' + Date.now();
+        const btnStyle = (m) => viewMode === m ? 'background:#38bdf8;color:#0f172a;font-weight:600;' : '';
+        let html = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <button style="${btnStyle('all')}" onclick="loadExtClfStudy('all')">📊 All (Collective)</button>`;
+        clfs.forEach(c => {
+          html += `<button style="${btnStyle(c)}" onclick="loadExtClfStudy('${c}')">${c}</button>`;
+        });
+        html += `</div>`;
+        html += `<div class="ctx-banner">
+          <span><strong>Datasets:</strong> ${d.n_datasets} real datasets (1× 70/30 stratified split, random_state=42)</span>
+          <span><strong>Classifiers:</strong> ${clfs.length} (${clfs.join(', ')})</span>
+          <span><strong>Seeds:</strong> ${d.n_seeds} granulation seeds per method</span>
+          <span><strong>Fixed radius (CD/STD):</strong> r = ${d.fixed_radius}</span>
+          <span><strong>Computed:</strong> ${d.created_at}</span>
+          <span class="ctx-help">Tests how interactive granulation affects representation quality across all ${clfs.length} classifiers vs base HOM/CD/STD and Full Data.</span>
+        </div>`;
+        if (viewMode === 'all') {
+          html += `<div class="res-subtitle">1. Collective Mean Balanced Accuracy Heatmap (All ${clfs.length} Classifiers × Methods)</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ext_clf_collective.png${cb}" />`;
+          html += `<div class="res-subtitle">2. Δ Balanced Accuracy vs Base HOM (Percentage Points)</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ext_clf_delta_hom.png${cb}" />`;
+          html += `<div class="res-subtitle">3. Balanced Accuracy vs Object Reduction Trade-off</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/ext_clf_tradeoff.png${cb}" />`;
+          html += `<div class="res-subtitle">Summary Table (Mean Balanced Accuracy / Reduction)</div><div style="overflow-x:auto;"><table><thead><tr><th>Method</th><th>Red%</th>`;
+          clfs.forEach(c => { html += `<th>${c}</th>`; });
+          html += `</tr></thead><tbody>`;
+          (d.summary || []).forEach(r => {
+            html += `<tr><td><strong>${r.method}</strong></td><td>${r.reduction_pct}%</td>`;
+            clfs.forEach(c => {
+              const m = r.classifiers[c] || {};
+              html += `<td>${fmtPct(m.balanced_accuracy || 0)}</td>`;
+            });
+            html += `</tr>`;
+          });
+          html += `</tbody></table></div>`;
+        } else {
+          const imgMap = {
+            'SVM (RBF)': 'ext_clf_svm.png',
+            'KNN (k=5)': 'ext_clf_knn.png',
+            'Random Forest': 'ext_clf_rf.png',
+            'Logistic Regression': 'ext_clf_lr.png',
+            'Decision Tree': 'ext_clf_dt.png',
+            'Gradient Boosting': 'ext_clf_gb.png',
+            'Naive Bayes': 'ext_clf_nb.png',
+            'CSG': 'ext_clf_csg.png',
+            'CSG-B': 'ext_clf_csgb.png',
+            'CSG-EPS': 'ext_clf_csgeps.png',
+          };
+          const homBal = ((d.summary || []).find(r => r.method === 'HOM')?.classifiers?.[viewMode]?.balanced_accuracy || 0);
+          html += `<div class="res-subtitle">${viewMode} — Detailed Comparison &amp; Δ vs Base HOM</div><img class="plot" style="width:100%;margin-bottom:14px;" src="/static/${imgMap[viewMode]}${cb}" />`;
+          html += `<div class="res-subtitle">${viewMode} Summary Table (sorted by Balanced Accuracy)</div><table><thead><tr><th>#</th><th>Method</th><th>Balanced Acc</th><th>Δ vs HOM</th><th>Accuracy</th><th>Macro-F1</th><th>Reduction (%)</th></tr></thead><tbody>`;
+          const sorted = (d.summary || []).slice().sort((a, b) => (b.classifiers[viewMode]?.balanced_accuracy || 0) - (a.classifiers[viewMode]?.balanced_accuracy || 0));
+          sorted.forEach((r, i) => {
+            const m = r.classifiers[viewMode] || {};
+            const dv = ((m.balanced_accuracy || 0) - homBal) * 100;
+            const dStr = `${dv >= 0 ? '+' : ''}${dv.toFixed(2)} pp`;
+            const dCol = dv > 0 ? '#22c55e' : (dv < 0 ? '#f43f5e' : '#cbd5e1');
+            html += `<tr><td>${i === 0 ? '🥇 ' : ''}${i + 1}</td><td><strong>${r.method}</strong></td><td>${fmtPct(m.balanced_accuracy || 0)}</td><td style="color:${dCol};font-weight:600;">${dStr}</td><td>${fmtPct(m.accuracy || 0)}</td><td>${fmtPct(m.macro_f1 || 0)}</td><td>${r.reduction_pct}%</td></tr>`;
+          });
+          html += `</tbody></table>`;
+        }
+        el.innerHTML = html;
+      } catch (e) {
+        el.innerHTML = `<div class="res-note">Could not load External Clf study: ${e.message}</div>`;
       }
     }
 
@@ -1245,6 +1330,18 @@
       } catch (e) { setStatus('Error: ' + e.message); }
     }
 
+    function _renderInteractivityStudyHtml(r) {
+      let html = `<div class="ctx-banner">
+        <span><strong>Dataset:</strong> ${r.dataset} (70/30 split)</span>
+        <span><strong>Committee:</strong> ${r.n_seeds} seeds per variant</span>
+        <span class="ctx-help">Compares each base granulation (HOM, CD, STD) directly against its interactive variants (+NOV novelty weighting, +GUARD conflict witness repair) on Ensemble Balanced Accuracy, Reduction (%), and Combined Score (BalAcc × Red).</span>
+      </div>`;
+      html += `<div class="res-subtitle">1. HOM Base vs Interactive Variants (I-NOV, I-GUARD)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.hom}" />`;
+      html += `<div class="res-subtitle">2. CD Base vs CD+NOV / CD+GUARD Across Radii</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.cd}" />`;
+      html += `<div class="res-subtitle">3. STD Base vs STD+NOV / STD+GUARD Across Radii</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.std}" />`;
+      return html;
+    }
+
     async function runCgranInteractivityStudy(dsId = null) {
       let id;
       try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
@@ -1254,17 +1351,30 @@
           method: 'POST', headers: {'Content-Type':'application/json'},
           body: JSON.stringify({ train_dataset_id: id, n_seeds: 5, memory: true })
         });
-        let html = `<div class="ctx-banner">
-          <span><strong>Dataset:</strong> ${r.dataset} (70/30 split)</span>
-          <span><strong>Committee:</strong> ${r.n_seeds} seeds per variant</span>
-          <span class="ctx-help">Compares each base granulation (HOM, CD, STD) directly against its interactive variants (+NOV novelty weighting, +GUARD conflict witness repair) on Ensemble Balanced Accuracy, Reduction (%), and Combined Score (BalAcc × Red).</span>
-        </div>`;
-        html += `<div class="res-subtitle">1. HOM Base vs Interactive Variants (I-NOV, I-GUARD)</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.hom}" />`;
-        html += `<div class="res-subtitle">2. CD Base vs CD+NOV / CD+GUARD Across Radii</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.cd}" />`;
-        html += `<div class="res-subtitle">3. STD Base vs STD+NOV / STD+GUARD Across Radii</div><img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plots.std}" />`;
-        openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${r.dataset}`, html);
+        openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${r.dataset}`, _renderInteractivityStudyHtml(r));
         setStatus('Interactivity Study complete.');
       } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    function _renderRadiusSweepHtml(r) {
+      let html = `<div class="ctx-banner">
+        <span><strong>Dataset:</strong> ${r.dataset} (70/30 split)</span>
+        <span><strong>Methods:</strong> STD vs CD (fixed-radius)</span>
+        <span><strong>Radii:</strong> 0.20, 0.35, 0.50, 0.65, 0.80, 0.95</span>
+        <span class="ctx-help">Combined Score = Balanced Accuracy × Reduction rate — rewards methods that keep high accuracy while compressing the most objects.</span>
+      </div>`;
+      html += `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Best Combined</span><span class="kpi-val" style="font-size:15px;">${r.best_combined.mode} (r=${r.best_combined.radius})</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Best Bal. Acc</span><span class="kpi-val">${fmtPct(r.best_balanced.balanced_accuracy)}</span></div>
+        <div class="kpi-card warn"><span class="kpi-label">Max Reduction</span><span class="kpi-val">${r.best_reduction.reduction_pct}%</span></div>
+      </div>`;
+      html += `<img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plot_png}" />`;
+      html += `<table><thead><tr><th>#</th><th>Mode</th><th>Radius</th><th>Balanced Acc</th><th>Reduction (%)</th><th>Combined (BalAcc×Red)</th><th>Protos</th></tr></thead><tbody>`;
+      r.rows.forEach((row, i) => {
+        html += `<tr><td>${i===0?'🥇 ':''}${i+1}</td><td><strong>${row.mode}</strong></td><td>${row.radius}</td><td>${fmtPct(row.balanced_accuracy)}</td><td>${row.reduction_pct}%</td><td><strong>${row.combined.toFixed(4)}</strong></td><td>${row.n_proto}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      return html;
     }
 
     async function runCgranRadiusSweep(dsId = null) {
@@ -1276,24 +1386,7 @@
           method: 'POST', headers: {'Content-Type':'application/json'},
           body: JSON.stringify({ train_dataset_id: id, memory: true })
         });
-        let html = `<div class="ctx-banner">
-          <span><strong>Dataset:</strong> ${r.dataset} (70/30 split)</span>
-          <span><strong>Methods:</strong> STD vs CD (fixed-radius)</span>
-          <span><strong>Radii:</strong> 0.20, 0.35, 0.50, 0.65, 0.80, 0.95</span>
-          <span class="ctx-help">Combined Score = Balanced Accuracy × Reduction rate — rewards methods that keep high accuracy while compressing the most objects.</span>
-        </div>`;
-        html += `<div class="kpi-row">
-          <div class="kpi-card ok"><span class="kpi-label">Best Combined</span><span class="kpi-val" style="font-size:15px;">${r.best_combined.mode} (r=${r.best_combined.radius})</span></div>
-          <div class="kpi-card accent"><span class="kpi-label">Best Bal. Acc</span><span class="kpi-val">${fmtPct(r.best_balanced.balanced_accuracy)}</span></div>
-          <div class="kpi-card warn"><span class="kpi-label">Max Reduction</span><span class="kpi-val">${r.best_reduction.reduction_pct}%</span></div>
-        </div>`;
-        html += `<img class="plot" style="width:100%;margin-bottom:12px;" src="data:image/png;base64,${r.plot_png}" />`;
-        html += `<table><thead><tr><th>#</th><th>Mode</th><th>Radius</th><th>Balanced Acc</th><th>Reduction (%)</th><th>Combined (BalAcc×Red)</th><th>Protos</th></tr></thead><tbody>`;
-        r.rows.forEach((row, i) => {
-          html += `<tr><td>${i===0?'🥇 ':''}${i+1}</td><td><strong>${row.mode}</strong></td><td>${row.radius}</td><td>${fmtPct(row.balanced_accuracy)}</td><td>${row.reduction_pct}%</td><td><strong>${row.combined.toFixed(4)}</strong></td><td>${row.n_proto}</td></tr>`;
-        });
-        html += `</tbody></table>`;
-        openResultModal(`📈 Radius & Method Sweep — ${r.dataset}`, html);
+        openResultModal(`📈 Radius & Method Sweep — ${r.dataset}`, _renderRadiusSweepHtml(r));
         setStatus(`Sweep done: best combined ${r.best_combined.mode} (r=${r.best_combined.radius}, score=${r.best_combined.combined})`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }
@@ -1719,6 +1812,33 @@
       if (vp) { vp.scrollLeft = 0; vp.scrollTop = 0; }
     }
 
+    async function clearWorkspace() {
+      if (!state.datasets.length) {
+        setStatus('Workspace is already empty.');
+        return;
+      }
+      if (!confirm(`Clear Workspace? This will permanently remove all ${state.datasets.length} node(s) from the current session.`)) {
+        return;
+      }
+      try {
+        const ids = state.datasets.map(d => d.id);
+        for (const id of ids) {
+          try { await api(`/api/datasets/${id}`, { method: 'DELETE' }); } catch (_) {}
+        }
+        state.datasets = [];
+        if (state.selectedIds) state.selectedIds.clear();
+        state.activeId = null;
+        const area = document.getElementById('canvasArea');
+        if (area) area.innerHTML = '';
+        await refreshDatasets();
+        if (typeof renderCanvas === 'function') renderCanvas();
+        if (typeof updateSelectionButtons === 'function') updateSelectionButtons();
+        setStatus('Workspace cleared.');
+      } catch (e) {
+        setStatus('Error clearing Workspace: ' + e.message);
+      }
+    }
+
     async function autoLayoutCanvas() {
       const children = {};
       const byId = {};
@@ -1919,6 +2039,14 @@
           if (ds.kind === 'model' && ds.metrics) {
             if (ds.metrics.is_compare_all) {
               openResultModal(`📊 Compare granulation methods — ${ds.metrics.dataset}`, _renderCompareAllHtml(ds.metrics));
+            } else if (ds.metrics.is_interactivity_study) {
+              openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${ds.metrics.dataset}`, _renderInteractivityStudyHtml(ds.metrics));
+            } else if (ds.metrics.is_radius_sweep) {
+              openResultModal(`📈 Radius & Method Sweep — ${ds.metrics.dataset}`, _renderRadiusSweepHtml(ds.metrics));
+            } else if (ds.metrics.is_automl_report) {
+              openResultModal(`🤖✨ AutoML Report: ${ds.metrics.dataset}`, _renderAutomlReportHtml(ds.metrics));
+            } else if (ds.metrics.is_noise_test) {
+              openResultModal(`⚡ Noise Stress Test: ${ds.metrics.dataset}`, _renderNoiseTestHtml(ds.metrics));
             } else {
               renderMlResult(ds.metrics);
               openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
@@ -2145,8 +2273,27 @@
     function opExportCsv() {
       try { const id = requireActive(); window.open(`/api/datasets/${id}/export`, '_blank'); } catch (e) { setStatus('Błąd: ' + e.message); }
     }
-    function exportWorkspace() {
-      window.open('/api/workspace/export', '_blank');
+    async function exportWorkspace() {
+      try {
+        setStatus('Saving workspace to JSON...');
+        const res = await fetch('/api/workspace/export', { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const cd = res.headers.get('Content-Disposition') || '';
+        const match = cd.match(/filename="([^"]+)"/);
+        const fname = match ? match[1] : `granula-workspace-${new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-')}.json`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus(`Workspace saved: ${fname}`);
+      } catch (e) {
+        setStatus('Error saving workspace: ' + e.message);
+      }
     }
 
     function computeCmMetrics(cm) {
@@ -2479,36 +2626,41 @@
       } catch (e) { setStatus('Error: ' + e.message); }
     }
 
+    function _renderAutomlReportHtml(r) {
+      const best = r.benchmark[0];
+      let html = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button onclick="window.print()">🖨 Print / Save PDF</button></div>`;
+      html += `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Best Model</span><span class="kpi-val" style="font-size:15px;">${best.classifier}</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Accuracy</span><span class="kpi-val">${fmtPct(best.accuracy)}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Rows / Features</span><span class="kpi-val" style="font-size:16px;">${r.rows} / ${r.features}</span></div>
+        <div class="kpi-card warn"><span class="kpi-label">Imbalance</span><span class="kpi-val">${r.imbalance_ratio}:1</span></div>
+      </div>`;
+      html += `<div class="res-subtitle">Recommendations</div><ul style="margin:6px 0 12px 18px;font-size:12px;line-height:1.6;">${r.recommendations.map(x => `<li>${x}</li>`).join('')}</ul>`;
+      if (r.plots) {
+        html += `<div class="grid" style="grid-template-columns:1.5fr 1fr;gap:12px;margin-bottom:12px;">
+          <img class="plot" src="data:image/png;base64,${r.plots.benchmark}" />
+          <img class="plot" src="data:image/png;base64,${r.plots.cm}" />
+        </div>`;
+        html += `<img class="plot" style="margin-bottom:12px;" src="data:image/png;base64,${r.plots.features}" />`;
+        if (r.plots.noise) {
+          html += `<div class="res-subtitle">Noise Stress Test — Most Robust: ${r.most_robust}</div><img class="plot" style="margin-bottom:12px;" src="data:image/png;base64,${r.plots.noise}" />`;
+        }
+      }
+      html += `<div class="res-subtitle">Benchmark Ranking</div><table><thead><tr><th>Classifier</th><th>Accuracy</th><th>F1</th><th>Time (ms)</th></tr></thead><tbody>`;
+      r.benchmark.forEach(b => {
+        html += `<tr><td><strong>${b.classifier}</strong></td><td>${fmtPct(b.accuracy)}</td><td>${fmtPct(b.f1_weighted)}</td><td>${b.time_ms}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      return html;
+    }
+
     async function runAutomlReport() {
       try {
         const id = requireActive();
         setStatus('Generating AutoML Report...');
         const r = await api('/api/ml/automl-report', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
         const best = r.benchmark[0];
-        let html = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button onclick="window.print()">🖨 Print / Save PDF</button></div>`;
-        html += `<div class="kpi-row">
-          <div class="kpi-card ok"><span class="kpi-label">Best Model</span><span class="kpi-val" style="font-size:15px;">${best.classifier}</span></div>
-          <div class="kpi-card accent"><span class="kpi-label">Accuracy</span><span class="kpi-val">${fmtPct(best.accuracy)}</span></div>
-          <div class="kpi-card"><span class="kpi-label">Rows / Features</span><span class="kpi-val" style="font-size:16px;">${r.rows} / ${r.features}</span></div>
-          <div class="kpi-card warn"><span class="kpi-label">Imbalance</span><span class="kpi-val">${r.imbalance_ratio}:1</span></div>
-        </div>`;
-        html += `<div class="res-subtitle">Recommendations</div><ul style="margin:6px 0 12px 18px;font-size:12px;line-height:1.6;">${r.recommendations.map(x => `<li>${x}</li>`).join('')}</ul>`;
-        if (r.plots) {
-          html += `<div class="grid" style="grid-template-columns:1.5fr 1fr;gap:12px;margin-bottom:12px;">
-            <img class="plot" src="data:image/png;base64,${r.plots.benchmark}" />
-            <img class="plot" src="data:image/png;base64,${r.plots.cm}" />
-          </div>`;
-          html += `<img class="plot" style="margin-bottom:12px;" src="data:image/png;base64,${r.plots.features}" />`;
-          if (r.plots.noise) {
-            html += `<div class="res-subtitle">Noise Stress Test — Most Robust: ${r.most_robust}</div><img class="plot" style="margin-bottom:12px;" src="data:image/png;base64,${r.plots.noise}" />`;
-          }
-        }
-        html += `<div class="res-subtitle">Benchmark Ranking</div><table><thead><tr><th>Classifier</th><th>Accuracy</th><th>F1</th><th>Time (ms)</th></tr></thead><tbody>`;
-        r.benchmark.forEach(b => {
-          html += `<tr><td><strong>${b.classifier}</strong></td><td>${fmtPct(b.accuracy)}</td><td>${fmtPct(b.f1_weighted)}</td><td>${b.time_ms}</td></tr>`;
-        });
-        html += `</tbody></table>`;
-        openResultModal(`🤖✨ AutoML Report: ${r.dataset}`, html);
+        openResultModal(`🤖✨ AutoML Report: ${r.dataset}`, _renderAutomlReportHtml(r));
         await refreshDatasets();
         setStatus(`AutoML Report ready: best ${best.classifier} (${fmtPct(best.accuracy)})`);
       } catch (e) { setStatus('Error: ' + e.message); }
@@ -2524,24 +2676,29 @@
       } catch (e) { setStatus('Error: ' + e.message); }
     }
 
+    function _renderNoiseTestHtml(r) {
+      const medals = ['🥇', '🥈', '🥉'];
+      let html = `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Most Robust</span><span class="kpi-val" style="font-size:15px;">${r.most_robust}</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Avg Noisy Acc</span><span class="kpi-val">${fmtPct(r.ranking[0].noisy_avg_accuracy)}</span></div>
+        <div class="kpi-card warn"><span class="kpi-label">Retention @ 0.5σ</span><span class="kpi-val">${r.ranking[0].retention_pct}%</span></div>
+      </div>`;
+      html += `<img class="plot" style="margin-bottom:10px;" src="data:image/png;base64,${r.plot_png}" />`;
+      html += `<table><thead><tr><th>#</th><th>Classifier</th><th>Clean</th><th>Noisy Avg</th><th>Worst (0.5σ)</th><th>Retention</th></tr></thead><tbody>`;
+      r.ranking.forEach((row, i) => {
+        html += `<tr><td>${medals[i] || (i + 1)}</td><td><strong>${row.classifier}</strong></td><td>${fmtPct(row.clean_accuracy)}</td><td>${fmtPct(row.noisy_avg_accuracy)}</td><td>${fmtPct(row.worst_accuracy)}</td><td>${row.retention_pct}%</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      return html;
+    }
+
     async function runNoiseTest() {
       try {
         const id = requireActive();
-        setStatus('Running Noise Stress Test (all 7 classifiers)...');
+        setStatus('Running Noise Stress Test (all classifiers)...');
         const r = await api('/api/ml/noise-test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
-        const medals = ['🥇', '🥈', '🥉'];
-        let html = `<div class="kpi-row">
-          <div class="kpi-card ok"><span class="kpi-label">Most Robust</span><span class="kpi-val" style="font-size:15px;">${r.most_robust}</span></div>
-          <div class="kpi-card accent"><span class="kpi-label">Avg Noisy Acc</span><span class="kpi-val">${fmtPct(r.ranking[0].noisy_avg_accuracy)}</span></div>
-          <div class="kpi-card warn"><span class="kpi-label">Retention @ 0.5σ</span><span class="kpi-val">${r.ranking[0].retention_pct}%</span></div>
-        </div>`;
-        html += `<img class="plot" style="margin-bottom:10px;" src="data:image/png;base64,${r.plot_png}" />`;
-        html += `<table><thead><tr><th>#</th><th>Classifier</th><th>Clean</th><th>Noisy Avg</th><th>Worst (0.5σ)</th><th>Retention</th></tr></thead><tbody>`;
-        r.ranking.forEach((row, i) => {
-          html += `<tr><td>${medals[i] || (i + 1)}</td><td><strong>${row.classifier}</strong></td><td>${fmtPct(row.clean_accuracy)}</td><td>${fmtPct(row.noisy_avg_accuracy)}</td><td>${fmtPct(row.worst_accuracy)}</td><td>${row.retention_pct}%</td></tr>`;
-        });
-        html += `</tbody></table>`;
-        openResultModal(`⚡ Noise Stress Test: ${r.dataset}`, html);
+        openResultModal(`⚡ Noise Stress Test: ${r.dataset}`, _renderNoiseTestHtml(r));
+        await refreshDatasets();
         setStatus(`Most robust classifier: ${r.most_robust} (avg noisy acc ${fmtPct(r.ranking[0].noisy_avg_accuracy)})`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }

@@ -1,0 +1,76 @@
+PRZYKŁADOWE PROMPTY TESTOWE DLA GRANULA WEB AI
+================================================
+
+--- 1. ATOMOWE POTOKI (SPLIT + GRANULE + KLASYFIKATOR) ---
+
+1. (Twój wzorzec)
+Wczytaj system australian, podziel ze split factor 0.4. Z systemu treningowego (0.6) wylicz granule HOM, sklasyfikuj system testowy (0.4) za pomocą zgranulowanego systemu, użyj klasyfikatora RF.
+
+2. (Porównanie CD i STD z SVM na TT split 0.5)
+Wczytaj system heart, podziel dane w stosunku 0.5 / 0.5. System treningowy zgranuluj metodami CD oraz STD (promień 0.5), a następnie sklasyfikuj zbiór testowy za pomocą obu zgranulowanych systemów oraz surowego zbioru treningowego. Użyj klasyfikatora SVM i pokaż tabelę porównawczą.
+
+3. (Różne mechanizmy interaktywne + baseline)
+Na systemie australian zrób split 0.3 na test. Na zbiorze treningowym wyznacz granule metodami HOM, I-NOV i I-GUARD, a potem sklasyfikuj zbiór testowy każdym z tych systemów oraz pełnymi danymi treningowymi używając klasyfikatora CSG-B.
+
+4. (Test dopasowania nazwy pliku z innym rozszerzeniem)
+Wczytaj zbiór heart (bez podawania rozszerzenia), podziel 70/30, wyznacz granule CD (r=0.6) na treningu i oceń klasyfikator KNN na teście.
+
+5. (Klasyfikacja z użyciem klasyfikatora CSG vs RF)
+Dla systemu australian podzielonego 60/40 wylicz granule I-LISTEN na zbiorze treningowym. Sklasyfikuj zbiór testowy za pomocą tego zgranulowanego systemu dwoma klasyfikatorami: CSG-B oraz Random Forest. Porównaj Accuracy i Balanced Accuracy.
+
+
+--- 2. KOMBAJNY (ALL-IN-ONE — BEZ KONIECZNOŚCI RĘCZNEGO PODZIAŁU) ---
+
+6. (Compare granulation methods)
+Porównaj wszystkie metody granulacji na systemie australian używając pełnego porównania metod (compare granulation methods).
+
+7. (Radius & Method Sweep)
+Wykonaj przegląd promieni (radius sweep) dla metod STD i CD na systemie heart i wskaż najlepszy kompromis między Balanced Accuracy a stopniem redukcji.
+
+8. (Interactivity Study)
+Uruchom badanie interaktywności (interactivity study) na systemie australian, porównując bazowe HOM, CD, STD z ich wariantami interaktywnymi oraz CSG-B.
+
+9. (Benchmark wszystkich 10 klasyfikatorów)
+Zrób benchmark wszystkich dostępnych klasyfikatorów (w tym CSG, CSG-B, CSG-EPS) na zbiorze heart i wskaż najlepszy model.
+
+10. (AutoML Report)
+Wygeneruj pełny raport AutoML dla systemu australian.
+
+11. (Noise Stress Test)
+Przeprowadź test odporności na szum (noise stress test) dla systemu heart i napisz, który klasyfikator jest najbardziej odporny.
+
+
+--- 3. KOMITETY ERGR / CSG ---
+
+12. (ERGR Ensemble — pojedyncza metoda, 50 iteracji)
+Podziel system australian 70/30 i uruchom komitet ERGR (50 iteracji) dla granulacji HOM z klasyfikatorem CSG-M. Podaj wyniki wszystkich operatorów agregacji (AVG, PL, POSS-S, SPA).
+
+13. (ERGR Ensemble — porównanie I-LISTEN-B vs HOM-B)
+Podziel system heart 70/30 i porównaj komitety ERGR (30 iteracji) dla par: HOM + CSG-B oraz I-LISTEN + CSG-B. Zestaw wyniki w tabeli.
+
+
+--- 4. PREPROCESSING, BALANSOWANIE I OUTLIERY (BEZ PRZECIEKU) ---
+
+14. (Normalizacja bez przecieku danych)
+Wczytaj system australian, podziel 70/30. Znormalizuj metodą minmax wyłącznie zbiór treningowy, a następnie sklasyfikuj surowy zbiór testowy klasyfikatorem SVM.
+
+15. (Balansowanie klas na treningu)
+Podziel system heart 70/30. Zbalansuj klasy tylko w zbiorze treningowym, a potem porównaj klasyfikację zbioru testowego (klasyfikator RF) na treningu oryginalnym i zbalansowanym.
+
+16. (Usuwanie outlierów)
+Podziel system australian 70/30. Usuń wartości odstające (Isolation Forest) ze zbioru treningowego i sprawdź, czy poprawiło to klasyfikację zbioru testowego przez Random Forest.
+
+
+--- 5. ANALIZA CECH, ROUGH SETS I TESTY STATYSTYCZNE ---
+
+17. (Selekcja cech RFE)
+Uruchom eliminację cech (RFE) na systemie australian i wskaż optymalną liczbę atrybutów.
+
+18. (Teoria zbiorów przybliżonych — RST)
+Wykonaj analizę RST (gamma, core, reduct, istotność atrybutów) dla systemu heart.
+
+19. (Testy ANOVA i ważność cech)
+Przeprowadź testy ANOVA oraz oblicz ważność cech (feature importance) dla systemu australian i wypisz 5 najbardziej istotnych atrybutów.
+
+20. (Walidacja krzyżowa)
+Wykonaj 5-krotną walidację krzyżową (cross-validation) na systemie heart używając klasyfikatora CSG-B.
