@@ -2673,6 +2673,7 @@
         if (r.tools_used && r.tools_used.length) {
           box.innerHTML += `<div class="msg sys">[Narzędzia: ${r.tools_used.join(', ')}]</div>`;
           await refreshDatasets();
+          await autoLayoutCanvas();
         }
         const bot = document.createElement('div');
         bot.className = 'msg bot';
