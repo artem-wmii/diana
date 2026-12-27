@@ -1,0 +1,178 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,booktabs,array,xcolor}
+\usepackage[colorlinks=true,linkcolor=teal!55!black,urlcolor=teal!55!black]{hyperref}
+
+\definecolor{ink}{HTML}{183848}
+\setlength{\parindent}{12pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.18}
+
+\newcommand{\STD}{\textsf{STD}}
+\newcommand{\CD}{\textsf{CD}}
+\newcommand{\HOM}{\textsf{HOM}}
+\newcommand{\NOV}{\textsf{I-NOV}}
+\newcommand{\REL}{\textsf{I-REL}}
+\newcommand{\GUARD}{\textsf{I-GUARD}}
+\newcommand{\ADAPT}{\textsf{I-ADAPT}}
+\newcommand{\CM}{\textsf{I-CM}}
+\newcommand{\LISTEN}{\textsf{I-LISTEN}}
+\newcommand{\CSG}{\textsf{CSG}}
+\newcommand{\CSGE}{\textsf{CSG-EPS}}
+\newcommand{\CSGM}{\textsf{CSG-M}}
+\newcommand{\CSGB}{\textsf{CSG-B}}
+\newcommand{\SPA}{\textsf{SPA}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{ink} Techniczny opis metod granulacji i klasyfikacji\\[2mm]
+w aplikacji Granula Web (\texttt{gammai.uwm.edu.pl})\par}
+\vspace{3mm}
+{\large Od metod bazowych \STD, \CD\ i \HOM\ do wariantów interaktywnych i hybrydowych\par}
+\vspace{2mm}
+{\small Grudzień 2026}
+\end{center}
+
+\section{Wstęp i wspólne założenia}
+Niniejszy dokument opisuje metody granulacji i klasyfikacji testowane w aplikacji Granula Web jako poligonie doświadczalnym dla publikacji dotyczącej interaktywnej granulacji w komitecie \emph{Ensemble of Random Granular Reflections} (ERGR). Szczególny nacisk położono na wskazanie, które elementy poszczególnych procedur stanowią namiastkę interaktywnej granulacji w sensie \emph{Interactive Granular Computing} (IGrC): wykorzystanie stanu pokrycia środowiska, pamięć lokalna, odbieranie informacji od innych granul oraz reguły korygujące stan lub strukturę granuli.
+
+Niech $DT = (U, A, \delta)$ będzie treningowym systemem decyzyjnym, gdzie $U = \{u_1, \ldots, u_n\}$ jest zbiorem obiektów treningowych, $A = \{1, \ldots, d\}$ zbiorem atrybutów warunkowych, a $y_i = \delta(u_i) \in \{0, \ldots, K-1\}$ etykietą decyzyjną obiektu $u_i$. Wartości atrybutów numerycznych są skalowane metodą min-max do przedziału $[0,1]$ wyłącznie na podstawie zbioru treningowego (atrybuty stałe przyjmują wartość $0$; obiekty testowe skalowane są tymi samymi granicami bez przycinania).
+
+Dwa obiekty $u_i, u_j$ uznaje się za $\varepsilon$-nierozróżnialne względem atrybutu $a \in A$, jeśli $|x_{ia} - x_{ja}| \le \varepsilon$, przy czym w aplikacji oraz publikacji przyjmuje się $\varepsilon = 0{,}15$. Liczbę zgodnych atrybutów i odpowiadającą jej miarę zawierania przybliżonego (\emph{rough inclusion}) zapisujemy jako:
+\[
+IND_\varepsilon(u_i, u_j) = \{a \in A : |x_{ia} - x_{ja}| \le \varepsilon\},
+\qquad
+M_{ij} = |IND_\varepsilon(u_i, u_j)|,
+\qquad
+\mu_\varepsilon(u_i, u_j) = \frac{M_{ij}}{d}.
+\]
+
+W klasycznej trzyetapowej procedurze granulacji Polkowskiego najpierw wyznacza się granule wokół obiektów treningowych, następnie tworzy się pokrycie systemu treningowego w losowej kolejności centrów, a na końcu każdą granulę zastępuje się jednym reprezentantem (prototypem). Zbiór wszystkich reprezentantów tworzy \emph{refleksję granularną} (\emph{granular reflection}) systemu decyzyjnego.
+
+\section{Metody bazowe (nieinteraktywne)}
+Metody \STD, \CD\ oraz \HOM\ tworzą granule wyłącznie na podstawie lokalnego sąsiedztwa obiektu stanowiącego centrum. Podczas konstrukcji pojedynczej granuli nie jest wykorzystywana informacja o tym, które obiekty zostały już wcześniej pokryte, ani nie zachodzi wymiana informacji między reprezentantami różnych granul.
+
+\subsection{\STD\ (Standard Fixed-Radius Granulation)}
+Dla ustalonego promienia granulacji $r \in (0, 1]$ (w zakładce \texttt{ERGR Study} aplikacji przyjęto $r = 0{,}7$; w publikacji promień jest dostrajany na zbiorze walidacyjnym) granula o centrum $u_i$ zawiera wszystkich sąsiadów zgodnych z $u_i$ na co najmniej $\lceil r \cdot d \rceil$ atrybutach, niezależnie od ich klasy decyzyjnej:
+\[
+G_i^{\mathrm{STD}}(r) = \{j \in \{1, \ldots, n\} : M_{ij} \ge \lceil r \cdot d \rceil\}.
+\]
+Granula \STD\ może zawierać obiekty z różnych klas decyzyjnych. Etykietą jej reprezentanta jest klasa większościowa w obrębie granuli (w przypadku remisu zachowywana jest klasa centrum $y_i$).
+
+\subsection{\CD\ (Concept-Dependent Fixed-Radius Granulation)}
+Metoda \CD\ wykorzystuje ten sam promień $r$ co \STD, lecz nakłada dodatkowy warunek zgodności decyzji:
+\[
+G_i^{\mathrm{CD}}(r) = \{j \in \{1, \ldots, n\} : M_{ij} \ge \lceil r \cdot d \rceil \land y_j = y_i\}.
+\]
+Każda granula \CD\ jest w 100\% czysta decyzyjnie. Upraszcza to separację klas, lecz przy dużym promieniu $r$ może prowadzić do silnego nakładania się sąsiedztw różnych obiektów tej samej klasy.
+
+\subsection{\HOM\ (Homogeneous Adaptive-Radius Granulation)}
+Metoda \HOM\ nie wymaga ręcznego doboru promienia $r$. Dla każdego obiektu $u_i$ wyznacza maksymalną liczbę zgodnych atrybutów z dowolnym obiektem o przeciwnej decyzji:
+\[
+k_i = \max\big(\{0\} \cup \{M_{ij} : y_j \ne y_i\}\big).
+\]
+Do granuli włączane są wyłącznie obiekty ściśle bliższe od najbliższego obiektu przeciwnej klasy ($M_{ij} > k_i$); w przypadku dokładnego konfliktu ($k_i = d$) granula staje się jednoelementowa ($\{i\}$). Dzięki temu \HOM\ gwarantuje 100\% czystości decyzyjnej i automatycznie dopasowuje rozmiar granuli do lokalnego zagęszczenia klas.
+
+\section{Mechanizmy stanowiące namiastkę interaktywnej granulacji}
+W ujęciu IGrC granula złożona (c-granula) działa w określonym środowisku, przechowuje stan lokalny, odbiera informacje, stosuje reguły sterowania i monitoruje efekt swoich decyzji. W aplikacji i publikacji środowiskiem jest treningowy system decyzyjny, bieżący stan pokrycia oraz reprezentanci pozostałych granul. Interakcje mają charakter informacyjny i dzielą się na zachodzące \emph{w trakcie} budowania pokrycia (\NOV, \REL, \GUARD, \ADAPT) oraz \emph{po} utworzeniu wstępnej refleksji granularnej (\CM, \LISTEN).
+
+\subsection{\NOV\ (Interactive Novelty Weighting)}
+\textbf{Namiastka interakcji:} odczyt bieżącego stanu pokrycia systemu (pamięć o obiektach już reprezentowanych przez wcześniejsze granule).
+
+Skład granul oraz kolejność pokrywania pozostają identyczne jak w metodzie \HOM. Podczas obliczania reprezentanta granuli $G$ rozróżnia się obiekty nowo pokrywane ($G_{\mathrm{fresh}} = G \setminus C$, gdzie $C$ to zbiór obiektów już pokrytych) oraz obiekty wcześniej pokryte ($G \cap C$). Obiektom wcześniej pokrytym przypisywany jest współczynnik redukcji wagi $\gamma = 0{,}20$:
+\[
+\tilde{w}_j = \begin{cases}
+w_j, & j \in G_{\mathrm{fresh}},\\
+0{,}20 \cdot w_j, & j \in G \cap C,
+\end{cases}
+\qquad
+z = \frac{\sum_{j \in G} \tilde{w}_j x_j}{\sum_{j \in G} \tilde{w}_j}.
+\]
+Przesuwa to reprezentanta w stronę regionów jeszcze nieopisanych przez wcześniejsze granule.
+
+\subsection{\REL\ (Interactive Shell Expansion)}
+\textbf{Namiastka interakcji:} monitorowanie czystości otoczenia i przyrostu pokrycia jako warunku zwrotnego decydującego o rozszerzeniu granuli.
+
+Granula \HOM\ może zostać rozszerzona do większej otoczki (mniejszego progu liczby zgodnych atrybutów), jeżeli spełnione są łącznie dwa warunki:
+\begin{enumerate}
+\item czystość decyzyjna rozszerzonej granuli wynosi co najmniej $85\%$,
+\item liczba nowo pokrytych obiektów ulega wystarczającemu zwiększeniu.
+\end{enumerate}
+Spośród otoczeń spełniających oba warunki wybierane jest największe. Mechanizm zapewnia wysoki stopień kompresji danych i sprawdza się w komitetach ERGR, natomiast dla pojedynczej refleksji przekazywanej klasyfikatorom zewnętrznym (np. SVM, KNN, RF) może obniżać dokładność z uwagi na obecność domieszek innych klas.
+
+\subsection{\GUARD\ (Interactive Conflict Guard)}
+\textbf{Namiastka interakcji:} aktywne monitorowanie zagrożenia ze strony obiektów przeciwnych klas (świadków konfliktu) i warunkowa korekta stanu (reprezentanta).
+
+Punkt wyjścia stanowi reprezentant $z_0$ uzyskany metodą \NOV. Następnie generowane są cztery kandydatury reprezentanta (m.in. $z_0$, średnia z $G_{\mathrm{fresh}}$, centrum $x_i$ oraz ważony reprezentant sprzed redukcji wag) i oceniane względem $G_{\mathrm{fresh}}$ oraz pięciu najbliższych obiektów z przeciwnych klas. Jeśli alternatywny kandydat wyraźnie zwiększa przewagę podobieństwa do własnych obiektów nad obcymi klasami, reprezentant granuli zostaje podmieniony.
+
+\subsection{\ADAPT\ (Local Threshold Adaptation)}
+\textbf{Namiastka interakcji:} lokalna adaptacja reguły budowy granuli na podstawie jakości własnego otoczenia i aktualnego stanu pokrycia.
+
+Dla każdej granuli \HOM\ o progu $h_k$ sprawdza się możliwość obniżenia progu o $1$ ($h_k - 1$), pod warunkiem że $h_k > 1$, czystość rozszerzonej granuli wynosi co najmniej $85\%$, przyrost liczby nowo pokrytych obiektów jest wystarczający, a rozmiar granuli nie rośnie więcej niż trzykrotnie.
+
+\subsection{\CM\ (Synchronous Conflict Messages)}
+\textbf{Namiastka interakcji:} bezpośrednia, synchroniczna wymiana komunikatów pomiędzy granulami po utworzeniu wstępnej refleksji granularnej.
+
+Wszystkie granule odczytują ten sam, ustalony stan wstępnej refleksji (dzięki czemu wynik nie zależy od kolejności przetwarzania komunikatów). Dla każdej granuli wyszukiwane są $3$ najbliższe reprezentanty granul o przeciwnych decyzjach i obliczany jest margines konfliktu ($\mathrm{own} - \mathrm{opp}$). Gdy margines spada poniżej progu $0{,}025$, podejmowana jest korekta reprezentanta.
+
+\subsection{\LISTEN\ (Minority Conflict Split)}
+\textbf{Namiastka interakcji:} odbieranie komunikatów od obcych granul oraz obiektów treningowych, wykrywanie lokalnych konfliktów i zmiana struktury granuli poprzez jej podział.
+
+Dla każdej granuli analizuje się:
+\begin{enumerate}
+\item zbiór obiektów pokrytych przez nią po raz pierwszy ($G_{\mathrm{fresh}}$),
+\item do $3$ najbardziej podobnych reprezentantów granul o przeciwnych decyzjach oraz do $5$ najbliższych obiektów treningowych o przeciwnych decyzjach.
+\end{enumerate}
+Jeżeli granula należy do mniejszościowego konceptu decyzyjnego i spełnia warunek $|G_{\mathrm{fresh}}| \ge 3$, dla każdego obiektu z $G_{\mathrm{fresh}}$ wyliczany jest margines konfliktu (próg $0{,}025$). Gdy w obrębie $G_{\mathrm{fresh}}$ występują jednocześnie obiekty konfliktowe i niekonfliktowe, granula zostaje podzielona na dwie rozłączne części: część niekonfliktową i konfliktową. Reprezentant każdej z nich jest wyznaczany jako średnia arytmetyczna należących do niej obiektów, przy zachowaniu oryginalnej decyzji.
+
+\section{Hybrydy dla metod o stałym promieniu \STD\ i \CD\ (rozszerzenie aplikacji)}
+W aplikacji Granula Web mechanizmy interaktywne przeniesiono również na granule o stałym promieniu ($r = 0{,}7$). Należy zaznaczyć, że poniższe warianty hybrydowe stanowią rozszerzenie dostępne wyłącznie w aplikacji (\texttt{ERGR Study}) i nie są osobno rozważane w publikacji \texttt{ERGR\_revised.tex} (gdzie \STD\ i \CD\ pełnią rolę bazowych odniesień z promieniem $r$ dostrajanym w walidacji wewnętrznej):
+\begin{itemize}
+\item \textbf{\STD+NOV, \CD+NOV} -- ważenie nowości ($\gamma = 0{,}20$) zastosowane podczas wyznaczania reprezentantów granul \STD\ i \CD.
+\item \textbf{\STD+GUARD, \CD+GUARD} -- korekta reprezentantów względem obiektów przeciwnych klas na sąsiedztwach \STD\ i \CD.
+\item \textbf{\STD+CM, \CD+CM} -- synchroniczna wymiana komunikatów o konfliktach na refleksjach \STD\ i \CD.
+\item \textbf{\CD+LISTEN, \CD+LISTEN-B} -- podział jednorodnych granul \CD\ należących do mniejszościowych klas konfliktowych (z opcjonalną korektą wsparcia \CSGB).
+\end{itemize}
+
+\section{Klasyfikatory \CSG\ i agregacja komitetu ERGR}
+Klasyfikację na refleksjach granularnych realizuje rodzina klasyfikatorów \CSG\ (\emph{Classifier based on Simple Granules of Knowledge}), korzystająca z $k_n = \min(9, |Z|)$ najbliższych reprezentantów:
+\begin{itemize}
+\item \textbf{\CSGE} -- podobieństwo binarne oparte wyłącznie na $\varepsilon$-nierozróżnialności ($\varepsilon = 0{,}15$).
+\item \textbf{\CSG} -- podobieństwo stopniowane łączące zgodność $\varepsilon$ ze składnikiem odległości $L_1$.
+\item \textbf{\CSGM} -- podobieństwo stopniowane ważone lokalną stabilnością atrybutów (domyślny wariant w \texttt{ERGR Study}).
+\item \textbf{\CSGB} (przyrostek \textbf{\textsf{-B}}, np.\ \HOM\textsf{-B}, \NOV\textsf{-B}, \LISTEN\textsf{-B}) -- korekta wsparcia decyzji dla niezrównoważonych klas poprzez dzielenie wsparcia klasy $c$ przez $\sqrt{\mathrm{count}_c}$ (pierwiastek z liczby reprezentantów przypisanych do klasy $c$), a następnie normalizację.
+\end{itemize}
+
+W komitecie ERGR decyzje wielu losowych refleksji (domyślnie $50$ seedów) łączone są za pomocą czterech operatorów: \textsf{AVG} (średnia prawdopodobieństw), \textsf{PL} (głosowanie większościowe), \textsf{POSS-S} (suma unormowanych rozkładów możliwości) oraz \SPA\ (\emph{Surprisingly Popular Algorithm}).
+
+\section{Zestawienie porównawcze}
+\begin{center}
+\small
+\begin{tabular}{@{}l c l p{6.2cm}@{}}
+\toprule
+\textbf{Metoda} & \textbf{Promień} & \textbf{Zakres} & \textbf{Element interaktywny (namiastka IGrC)} \\
+\midrule
+\STD & stały & publikacja + app & brak (klasyczne sąsiedztwo niezależne od klasy) \\
+\CD & stały & publikacja + app & brak (czystość wymuszona definicją sąsiedztwa) \\
+\HOM & adaptacyjny & publikacja + app & brak (próg $k_i$ ustalany statycznie z danych) \\
+\midrule
+\NOV & adaptacyjny & publikacja + app & pamięć pokrycia ($\gamma = 0{,}20$ dla obiektów już pokrytych) \\
+\REL & adaptacyjny & publikacja + app & monitorowanie czystości ($\ge 85\%$) i przyrostu pokrycia \\
+\GUARD & adaptacyjny & publikacja + app & kontrola konfliktu z obcymi klasami i korekta prototypu \\
+\ADAPT & adaptacyjny & publikacja + app & lokalna adaptacja progu $h_k - 1$ ($\ge 85\%$ czystości) \\
+\CM & adaptacyjny & publikacja + app & synchroniczne komunikaty od 3 obcych granul ($\mathrm{mrg}<0{,}025$) \\
+\LISTEN & adaptacyjny & publikacja + app & odbiór komunikatów i podział granul klas mniejszościowych \\
+\midrule
+\STD+NOV/GUARD/CM & stały ($0{,}7$) & tylko app & przeniesienie reguł interaktywnych na sąsiedztwo \STD \\
+\CD+NOV/GUARD/CM/LISTEN & stały ($0{,}7$) & tylko app & przeniesienie reguł interaktywnych na sąsiedztwo \CD \\
+warianty \textsf{-B} (\CSGB) & jak baza & publikacja + app & korekta wsparcia klas przez $1/\sqrt{\mathrm{count}_c}$ na etapie klasyfikacji \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

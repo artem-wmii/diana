@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sklearn.decomposition import PCA
-from sklearn.ensemble import GradientBoostingClassifier, IsolationForest, RandomForestClassifier
+from sklearn.ensemble import ExtraTreesClassifier, GradientBoostingClassifier, IsolationForest, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, auc, confusion_matrix, f1_score, roc_curve
 from sklearn.model_selection import LeaveOneOut, StratifiedKFold, learning_curve, train_test_split
@@ -390,6 +390,9 @@ def get_classifier(clf_name: str):
     mapping = {
         "random forest": RandomForestClassifier(n_estimators=100, random_state=42),
         "rf": RandomForestClassifier(n_estimators=100, random_state=42),
+        "extra trees": ExtraTreesClassifier(n_estimators=100, class_weight="balanced", random_state=42),
+        "extratrees": ExtraTreesClassifier(n_estimators=100, class_weight="balanced", random_state=42),
+        "et": ExtraTreesClassifier(n_estimators=100, class_weight="balanced", random_state=42),
         "logistic regression": LogisticRegression(max_iter=1000, random_state=42),
         "lr": LogisticRegression(max_iter=1000, random_state=42),
         "svm": SVC(probability=True, random_state=42),

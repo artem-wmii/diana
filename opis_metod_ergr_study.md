@@ -52,9 +52,9 @@ W granulacji interaktywnej granula nie jest „ślepym” zbiorem obiektów — 
 
 ---
 
-## 3. Warianty łączone dla `STD` i `CD`
+## 3. Warianty łączone dla `STD` i `CD` *(tylko w aplikacji — nieujęte w publikacji)*
 
-Mechanizmy interaktywne można stosować również w granulacji o stałym promieniu (`r = 0.7`):
+Mechanizmy interaktywne można stosować również w granulacji o stałym promieniu (`r = 0.7`). **Uwaga:** poniższe warianty łączone oraz stały promień `r = 0.7` są dostępne wyłącznie jako rozszerzenie w aplikacji (`ERGR Study`) i **nie są uwzględnione w publikacji** `ERGR_revised.tex` (w pracy `STD` i `CD` mają promień `r` dostrajany w walidacji wewnętrznej):
 - **`STD+NOV`**, **`CD+NOV`** — ważenie nowości (`γ = 0.20`) zastosowane do granul `STD` / `CD`.
 - **`STD+GUARD`**, **`CD+GUARD`** — ochrona reprezentanta przed konfliktami zastosowana do `STD` / `CD`.
 - **`STD+CM`**, **`CD+CM`** — wymiana komunikatów o konfliktach po zbudowaniu refleksji `STD` / `CD`.
@@ -86,5 +86,5 @@ Granule klasyfikowane są przez rodzinę klasyfikatorów **`CSG`** (*Classifier 
 | `I-ADAPT` | **Tak** | Lokalnie obniża próg zgodnych atrybutów (≥ 85% czystości) | Adaptacyjny |
 | `I-CM` | **Tak** | Synchroniczne komunikaty od 3 najbliższych obcych granul | Adaptacyjny |
 | `I-LISTEN` | **Tak** | Wykrywa konflikty i dzieli granulię w klasach mniejszościowych | Adaptacyjny |
-| `STD+...` / `CD+...` | **Tak** | Przenosi mechanizmy `NOV`, `GUARD`, `CM`, `LISTEN` na stałe granule | Stały (`0.7`) |
+| `STD+...` / `CD+...` *(tylko w aplikacji)* | **Tak** | Przenosi mechanizmy `NOV`, `GUARD`, `CM`, `LISTEN` na stałe granule (nieujęte w publikacji) | Stały (`0.7`) |
 | `-B` (`HOM-B`, `I-LISTEN-B`, ...) | Korekta klasyfikatora | Balansuje wsparcie klas przez `1 / √count_c` w `CSG-B` | Jak metoda bazowa |

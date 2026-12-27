@@ -13,6 +13,7 @@ CLF_STYLE = {
     "SVM (RBF)": ("#38bdf8", "o"),
     "KNN (k=5)": ("#22c55e", "s"),
     "Random Forest": ("#c084fc", "^"),
+    "ExtraTrees": ("#06b6d4", "d"),
     "Logistic Regression": ("#f59e0b", "D"),
     "Decision Tree": ("#fb7185", "v"),
     "Gradient Boosting": ("#2dd4bf", "P"),

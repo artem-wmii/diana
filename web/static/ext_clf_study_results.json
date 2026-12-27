@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-26T23:31:34",
+  "created_at": "2026-12-27T01:06:45",
   "n_datasets": 35,
   "datasets": [
     "20newsgroups.csv",
@@ -44,6 +44,7 @@
     "SVM (RBF)",
     "KNN (k=5)",
     "Random Forest",
+    "ExtraTrees",
     "Logistic Regression",
     "Decision Tree",
     "Gradient Boosting",
@@ -106,6 +107,11 @@
           "balanced_accuracy": 0.6292,
           "accuracy": 0.7835,
           "macro_f1": 0.6314
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7662,
+          "accuracy": 0.8728,
+          "macro_f1": 0.7749
         }
       }
     },
@@ -162,6 +168,11 @@
           "balanced_accuracy": 0.5873,
           "accuracy": 0.708,
           "macro_f1": 0.5786
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7755,
+          "accuracy": 0.8422,
+          "macro_f1": 0.765
         }
       }
     },
@@ -218,6 +229,11 @@
           "balanced_accuracy": 0.5957,
           "accuracy": 0.71,
           "macro_f1": 0.5868
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7784,
+          "accuracy": 0.8447,
+          "macro_f1": 0.7693
         }
       }
     },
@@ -274,6 +290,11 @@
           "balanced_accuracy": 0.6005,
           "accuracy": 0.7327,
           "macro_f1": 0.5993
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.773,
+          "accuracy": 0.8569,
+          "macro_f1": 0.7745
         }
       }
     },
@@ -330,6 +351,11 @@
           "balanced_accuracy": 0.5896,
           "accuracy": 0.6782,
           "macro_f1": 0.5694
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7805,
+          "accuracy": 0.8279,
+          "macro_f1": 0.7581
         }
       }
     },
@@ -386,6 +412,11 @@
           "balanced_accuracy": 0.5997,
           "accuracy": 0.7349,
           "macro_f1": 0.5985
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.771,
+          "accuracy": 0.8563,
+          "macro_f1": 0.7723
         }
       }
     },
@@ -442,6 +473,11 @@
           "balanced_accuracy": 0.6004,
           "accuracy": 0.7113,
           "macro_f1": 0.5891
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7811,
+          "accuracy": 0.8466,
+          "macro_f1": 0.7723
         }
       }
     },
@@ -498,6 +534,11 @@
           "balanced_accuracy": 0.5352,
           "accuracy": 0.4845,
           "macro_f1": 0.4374
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7316,
+          "accuracy": 0.685,
+          "macro_f1": 0.6508
         }
       }
     },
@@ -554,6 +595,11 @@
           "balanced_accuracy": 0.577,
           "accuracy": 0.6991,
           "macro_f1": 0.5567
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7291,
+          "accuracy": 0.7445,
+          "macro_f1": 0.6765
         }
       }
     },
@@ -610,6 +656,11 @@
           "balanced_accuracy": 0.5759,
           "accuracy": 0.7009,
           "macro_f1": 0.5569
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.7298,
+          "accuracy": 0.7448,
+          "macro_f1": 0.6773
         }
       }
     },
@@ -666,6 +717,11 @@
           "balanced_accuracy": 0.5661,
           "accuracy": 0.708,
           "macro_f1": 0.552
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.727,
+          "accuracy": 0.7872,
+          "macro_f1": 0.704
         }
       }
     },
@@ -722,6 +778,11 @@
           "balanced_accuracy": 0.4825,
           "accuracy": 0.675,
           "macro_f1": 0.4613
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.5681,
+          "accuracy": 0.7301,
+          "macro_f1": 0.5492
         }
       }
     },
@@ -778,6 +839,11 @@
           "balanced_accuracy": 0.4841,
           "accuracy": 0.6765,
           "macro_f1": 0.4627
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.5678,
+          "accuracy": 0.733,
+          "macro_f1": 0.5511
         }
       }
     },
@@ -834,6 +900,11 @@
           "balanced_accuracy": 0.4791,
           "accuracy": 0.6745,
           "macro_f1": 0.4557
+        },
+        "ExtraTrees": {
+          "balanced_accuracy": 0.5513,
+          "accuracy": 0.724,
+          "macro_f1": 0.5358
         }
       }
     }
