@@ -410,7 +410,7 @@ def get_classifier(clf_name: str):
 _plot_lock = threading.Lock()
 
 
-def fig_to_base64(fig, facecolor: str = "#0f172a") -> str:
+def fig_to_base64(fig, facecolor: str = "#ffffff") -> str:
     buf = io.BytesIO()
     with _plot_lock:
         fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=facecolor)
@@ -420,14 +420,15 @@ def fig_to_base64(fig, facecolor: str = "#0f172a") -> str:
 
 
 def style_dark_ax(ax, fig):
-    fig.patch.set_facecolor("#0f172a")
-    ax.set_facecolor("#1e293b")
-    ax.tick_params(colors="#cbd5e1", labelsize=8)
-    ax.xaxis.label.set_color("#e2e8f0")
-    ax.yaxis.label.set_color("#e2e8f0")
-    ax.title.set_color("#f8fafc")
+    """Academic light publication-ready plot style matching ERGR_revised.tex palette."""
+    fig.patch.set_facecolor("#ffffff")
+    ax.set_facecolor("#f8fafc")
+    ax.tick_params(colors="#334155", labelsize=8)
+    ax.xaxis.label.set_color("#183848")
+    ax.yaxis.label.set_color("#183848")
+    ax.title.set_color("#183848")
     for spine in ax.spines.values():
-        spine.set_color("#334155")
+        spine.set_color("#cbd5e1")
 
 
 def serialize_ds_summary(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -1075,10 +1076,10 @@ def cgran_ensemble(req: CGranEnsembleReq):
     ax.set_ylim(max(0.0, lo - margin), min(1.03, hi + margin))
     ax.axhline(float(np.mean(member_accs)), color="#94a3b8", linestyle="--", linewidth=1, label=f"Mean member ({np.mean(member_accs)*100:.1f}%)")
     for b, v in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.004, f"{v*100:.1f}%", ha="center", va="bottom", color="#f8fafc", fontsize=8)
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.004, f"{v*100:.1f}%", ha="center", va="bottom", color="#183848", fontsize=8)
     ax.set_ylabel("Accuracy")
     ax.grid(True, axis="y", linestyle="--", alpha=0.25, color="#64748b")
-    ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8)
+    ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8)
     ax.set_title(f"ERGR Ensemble ({mode}, {n_seeds} seeds, mem={req.memory}) — {ds_label}")
     plot_png = fig_to_base64(fig)
 
@@ -1125,7 +1126,7 @@ def cgran_ensemble(req: CGranEnsembleReq):
     ax_it.set_xlabel("Committee iteration (number of granule reflections)")
     ax_it.set_ylabel("Accuracy")
     ax_it.grid(True, linestyle="--", alpha=0.25, color="#64748b")
-    ax_it.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    ax_it.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
     ax_it.set_title(f"Iteration-by-Iteration Committee Effect ({mode}) — {ds_label}")
     iter_plot_png = fig_to_base64(fig_it)
 
@@ -1245,7 +1246,7 @@ def cgran_compare_all(req: CGranEnsembleReq):
     ax1.set_xticklabels(modes, fontsize=8, rotation=24, ha="right")
     ax1.set_ylabel("Accuracy")
     ax1.grid(True, axis="y", linestyle="--", alpha=0.25, color="#64748b")
-    ax1.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8)
+    ax1.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8)
     ax1.set_title(f"Accuracy across All {len(modes)} Granulation Methods")
 
     ax2.bar(x - 0.18, [r["reduction_pct"] for r in rows], width=0.35, color="#38bdf8", label="Reduction (%)")
@@ -1255,9 +1256,9 @@ def cgran_compare_all(req: CGranEnsembleReq):
     ax2.set_ylim(0, 108)
     ax2.set_ylabel("Percent (%)")
     ax2.grid(True, axis="y", linestyle="--", alpha=0.25, color="#64748b")
-    ax2.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8)
+    ax2.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8)
     ax2.set_title("Reduction (%) vs Purity (%)")
-    fig.suptitle(f"All Granulation Methods Comparison ({n_seeds} seeds) — {entry['name']}", color="#f8fafc", fontsize=12, fontweight="bold")
+    fig.suptitle(f"All Granulation Methods Comparison ({n_seeds} seeds) — {entry['name']}", color="#183848", fontsize=12, fontweight="bold")
     plot_png = fig_to_base64(fig)
 
     best_row = max(rows, key=lambda r: r["best"])
@@ -1291,14 +1292,14 @@ def cgran_compare_all(req: CGranEnsembleReq):
     ax_ic.set_xlabel("Committee iteration (number of granule reflections)")
     ax_ic.set_ylabel("Cumulative AVG Accuracy")
     ax_ic.grid(True, linestyle="--", alpha=0.25, color="#64748b")
-    ax_ic.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.5, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    ax_ic.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8.5, loc="center left", bbox_to_anchor=(1.02, 0.5))
     ax_ic.set_title(f"Ensemble of Random Granules (dashed) vs Interactive Ensembles (solid) — {entry['name']}")
     iter_compare_png = fig_to_base64(fig_ic)
 
     # 3rd chart: CD Ensemble + Hybrid (CD + Interactive) Ensembles iteration by iteration
     full_acc, _ = _full_data_baseline(X_tr_sc, y_tr, X_te_sc, y_te, int(len(le.classes_)))
-    ax_ic.axhline(full_acc, linestyle=":", linewidth=1.6, color="#f8fafc", alpha=0.85, label=f"Full data ({full_acc*100:.1f}%)")
-    ax_ic.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.0, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    ax_ic.axhline(full_acc, linestyle=":", linewidth=1.6, color="#183848", alpha=0.85, label=f"Full data ({full_acc*100:.1f}%)")
+    ax_ic.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8.0, loc="center left", bbox_to_anchor=(1.02, 0.5))
     fig_cd, ax_cd = plt.subplots(figsize=(11.8, 4.4))
     style_dark_ax(ax_cd, fig_cd)
     P_cd = prob_streams["CD"]
@@ -1317,7 +1318,7 @@ def cgran_compare_all(req: CGranEnsembleReq):
         curve = [round(float(accuracy_score(y_te, Ph[:t].mean(0).argmax(1))), 4) for t in range(1, n_seeds + 1)]
         all_cd.extend(curve)
         ax_cd.plot(xs_ic, curve, linestyle=ls, linewidth=1.6, color=col, label=f"{label} (final {curve[-1]*100:.1f}%)")
-    ax_cd.axhline(full_acc, linestyle=":", linewidth=1.6, color="#f8fafc", alpha=0.85, label=f"Full data ({full_acc*100:.1f}%)")
+    ax_cd.axhline(full_acc, linestyle=":", linewidth=1.6, color="#183848", alpha=0.85, label=f"Full data ({full_acc*100:.1f}%)")
     if all_cd:
         lo_c, hi_c = min(all_cd), max(all_cd)
         pad_c = max(0.02, (hi_c - lo_c) * 0.15)
@@ -1325,7 +1326,7 @@ def cgran_compare_all(req: CGranEnsembleReq):
     ax_cd.set_xlabel("Committee iteration (number of granule reflections)")
     ax_cd.set_ylabel("Cumulative AVG Accuracy")
     ax_cd.grid(True, linestyle="--", alpha=0.25, color="#64748b")
-    ax_cd.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.5, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    ax_cd.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8.5, loc="center left", bbox_to_anchor=(1.02, 0.5))
     ax_cd.set_title(f"CD Ensemble vs CD + Interactive Hybrids — {entry['name']}")
     cd_hybrid_png = fig_to_base64(fig_cd)
 
@@ -1497,7 +1498,7 @@ def cgran_interactivity_study(req: CGranEnsembleReq):
         ax.tick_params(axis="x", rotation=28, labelsize=8)
         for lbl in ax.get_xticklabels():
             lbl.set_horizontalalignment("right")
-    fig1.suptitle(f"HOM Base vs All Interactive & CSG-B Variants ({n_seeds}-seed ensemble) — {entry['name']}", color="#f8fafc", fontsize=12, fontweight="bold")
+    fig1.suptitle(f"HOM Base vs All Interactive & CSG-B Variants ({n_seeds}-seed ensemble) — {entry['name']}", color="#183848", fontsize=12, fontweight="bold")
     hom_png = fig_to_base64(fig1)
 
     # 2. CD and STD per-radius comparison with NOV and GUARD
@@ -1562,8 +1563,8 @@ def cgran_interactivity_study(req: CGranEnsembleReq):
         ax_a.set_title(f"{base_mode}: Ensemble Balanced Acc")
         ax_b.set_title(f"{base_mode}: Reduction (%)")
         ax_c.set_title(f"{base_mode}: Combined (BalAcc × Red)")
-        ax_c.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
-        fig.suptitle(f"{base_mode} Base vs Interactive ({base_mode}+NOV / {base_mode}+GUARD) across Radii — {entry['name']}", color="#f8fafc", fontsize=12, fontweight="bold")
+        ax_c.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
+        fig.suptitle(f"{base_mode} Base vs Interactive ({base_mode}+NOV / {base_mode}+GUARD) across Radii — {entry['name']}", color="#183848", fontsize=12, fontweight="bold")
         return fig_to_base64(fig), summary
 
     cd_png, cd_rows = make_radius_chart("CD")
@@ -1639,16 +1640,16 @@ def cgran_radius_sweep(req: CGranEnsembleReq):
         ax3.plot(radii, combs, **kw)
 
     _, full_bal = _full_data_baseline(X_tr_sc, y_tr, X_te_sc, y_te, k)
-    ax1.axhline(full_bal, linestyle=":", linewidth=1.6, color="#f8fafc", alpha=0.85, label=f"Full data ({full_bal*100:.1f}%)")
-    ax1.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=7.5, loc="lower right")
+    ax1.axhline(full_bal, linestyle=":", linewidth=1.6, color="#183848", alpha=0.85, label=f"Full data ({full_bal*100:.1f}%)")
+    ax1.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=7.5, loc="lower right")
     ax1.set_title("1. Balanced Accuracy (STD vs CD)")
     ax1.set_ylabel("Balanced Accuracy")
     ax2.set_title("2. Object Reduction (%)")
     ax2.set_ylabel("Reduction (%)")
     ax3.set_title("3. Combined Score (BalAcc × Red)")
     ax3.set_ylabel("BalAcc × Reduction")
-    ax3.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.5, loc="center left", bbox_to_anchor=(1.02, 0.5))
-    fig.suptitle(f"Fixed-Radius Granulation Sweep (STD vs CD) — {entry['name']}", color="#f8fafc", fontsize=13, fontweight="bold")
+    ax3.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8.5, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    fig.suptitle(f"Fixed-Radius Granulation Sweep (STD vs CD) — {entry['name']}", color="#183848", fontsize=13, fontweight="bold")
     plot_png = fig_to_base64(fig)
 
     best_bal = max(rows, key=lambda x: x["balanced_accuracy"])
@@ -2203,7 +2204,7 @@ def run_noise_test(req: RstReq):
     ax.set_xlabel("Gaussian Noise Level (× std)")
     ax.set_ylabel("Accuracy")
     ax.grid(True, linestyle="--", alpha=0.25, color="#64748b")
-    ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848", fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
     ax.set_title(f"Noise Stress Test (All Classifiers) — {entry['name']}")
     result = {
         "is_noise_test": True,
@@ -2252,7 +2253,7 @@ def automl_report(req: RstReq):
         lo_b, hi_b = min(all_bm), max(all_bm)
         pad_b = max(0.025, (hi_b - lo_b) * 0.25)
         ax1.set_xlim(max(0.0, lo_b - pad_b), min(1.03, hi_b + pad_b))
-    ax1.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+    ax1.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
     ax1.set_title(f"AutoML Classifier Benchmark — {entry['name']}")
     bench_png = fig_to_base64(fig1)
 
@@ -2269,7 +2270,7 @@ def automl_report(req: RstReq):
     ax2.set_ylabel("Actual")
     for i in range(cm.shape[0]):
         for j in range(cm.shape[1]):
-            ax2.text(j, i, str(cm[i, j]), ha="center", va="center", color="#f8fafc" if cm[i, j] > cm.max() / 2 else "#0f172a", fontsize=11, fontweight="bold")
+            ax2.text(j, i, str(cm[i, j]), ha="center", va="center", color="#ffffff" if cm[i, j] > cm.max() / 2 else "#183848", fontsize=11, fontweight="bold")
     fig2.colorbar(im, ax=ax2)
     ax2.set_title(f"Best Model CM ({best_name})")
     cm_png = fig_to_base64(fig2)
@@ -2461,7 +2462,7 @@ def analytics_plot(ds_id: int, plot_type: str):
             ax.scatter(pca[mask, 0], pca[mask, 1], label=str(cls_name), alpha=0.8, s=28)
         ax.set_xlabel("PC1")
         ax.set_ylabel("PC2")
-        ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+        ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
         ax.set_title(f"PCA 2D — {entry['name']}")
     elif plot_type == "class_dist":
         vc = df.iloc[:, -1].astype(str).value_counts()
@@ -2487,7 +2488,7 @@ def analytics_plot(ds_id: int, plot_type: str):
         ax.plot(sizes, te_scores.mean(axis=1), "o-", color="#38bdf8", label="CV Validation")
         ax.set_xlabel("Training samples")
         ax.set_ylabel("Accuracy")
-        ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+        ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
         ax.set_title(f"Learning Curve — {entry['name']}")
     elif plot_type == "roc":
         X, y, le, _ = prepare_xy(df)
@@ -2506,7 +2507,7 @@ def analytics_plot(ds_id: int, plot_type: str):
         ax.plot([0, 1], [0, 1], "--", color="#64748b")
         ax.set_xlabel("False Positive Rate")
         ax.set_ylabel("True Positive Rate")
-        ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+        ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
         ax.set_title(f"ROC Curves — {entry['name']}")
     elif plot_type == "tsne":
         from sklearn.manifold import TSNE
@@ -2521,7 +2522,7 @@ def analytics_plot(ds_id: int, plot_type: str):
             ax.scatter(emb[mask, 0], emb[mask, 1], label=str(cls_name), alpha=0.8, s=26)
         ax.set_xlabel("t-SNE 1")
         ax.set_ylabel("t-SNE 2")
-        ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+        ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
         ax.set_title(f"t-SNE 2D Embedding — {entry['name']}")
     elif plot_type == "calibration":
         from sklearn.calibration import calibration_curve
@@ -2535,7 +2536,7 @@ def analytics_plot(ds_id: int, plot_type: str):
         ax.plot(mean_pred, frac_pos, "o-", color="#38bdf8", label="Random Forest")
         ax.set_xlabel("Mean predicted probability")
         ax.set_ylabel("Fraction of positives")
-        ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+        ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
         ax.set_title(f"Calibration Curve — {entry['name']}")
     elif plot_type == "permutation_importance":
         from sklearn.inspection import permutation_importance
@@ -2570,7 +2571,7 @@ def analytics_plot(ds_id: int, plot_type: str):
         from sklearn.tree import plot_tree
         X, y, le, cols = prepare_xy(df)
         fig.set_size_inches(11.5, 6.2)
-        fig.patch.set_facecolor("#0f172a")
+        fig.patch.set_facecolor("#ffffff")
         ax.set_facecolor("#f1f5f9")
         tree = DecisionTreeClassifier(max_depth=3, random_state=42).fit(X, y)
         plot_tree(
@@ -2584,7 +2585,7 @@ def analytics_plot(ds_id: int, plot_type: str):
             fontsize=8,
             ax=ax,
         )
-        ax.set_title(f"Surrogate Decision Tree (depth=3) — {entry['name']}", color="#f8fafc", fontsize=12, pad=10)
+        ax.set_title(f"Surrogate Decision Tree (depth=3) — {entry['name']}", color="#183848", fontsize=12, pad=10)
     elif plot_type == "shap_summary":
         X, y, _, cols = prepare_xy(df)
         clf = RandomForestClassifier(n_estimators=60, random_state=42).fit(X, y)
@@ -2695,7 +2696,7 @@ def analytics_plot(ds_id: int, plot_type: str):
         ax.bar(idx + 0.18, ku.values, width=0.36, color="#f59e0b", label="Kurtosis")
         ax.set_xticks(idx)
         ax.set_xticklabels(list(sk.index), rotation=45, ha="right")
-        ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+        ax.legend(facecolor="#ffffff", edgecolor="#cbd5e1", labelcolor="#183848")
         ax.set_title(f"Skewness & Kurtosis — {entry['name']}")
     elif plot_type == "rst_entropy_map":
         num = df.iloc[:, :-1].apply(pd.to_numeric, errors="coerce").dropna(axis=1, how="all")
@@ -2724,7 +2725,7 @@ def analytics_plot(ds_id: int, plot_type: str):
         plt.close(fig)
         raise HTTPException(status_code=400, detail=f"Unknown plot_type '{plot_type}'.")
 
-    fc = "#f8fafc" if plot_type in ("shap_values", "pdp") else "#0f172a"
+    fc = "#ffffff"
     return {"plot_type": plot_type, "png": fig_to_base64(fig, facecolor=fc)}
 
 
