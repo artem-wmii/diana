@@ -2063,7 +2063,7 @@
           const wCount = Array.isArray(ds.metrics.warnings) ? ds.metrics.warnings.length : 0;
           if (wCount > 0) n.style.borderColor = '#f59e0b';
           const warnBadge = wCount > 0 ? `<div style="margin-top:3px;font-size:10px;font-weight:700;color:#fbbf24;">⚠️ ${wCount} integrity warning${wCount > 1 ? 's' : ''}</div>` : '';
-          n.innerHTML = `<div class="name"><img src="/static/granula-icon.png" class="g-icon" alt="" /> #${ds.id} ${ds.name}</div><div class="meta">Acc: ${acc} · F1: ${f1}</div><div class="meta">typ: model</div>${warnBadge}`;
+          n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">Acc: ${acc} · F1: ${f1}</div><div class="meta">typ: model</div>${warnBadge}`;
         } else {
           n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">${ds.rows} wierszy · ${ds.features} cech · ${ds.classes} klas</div><div class="meta">typ: ${ds.kind}</div>`;
         }
