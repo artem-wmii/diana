@@ -581,11 +581,11 @@
                 <input id="mlK" type="number" min="2" max="10" value="5" style="width:70px;" title="k folds" />
               </div>
               <div class="row">
-                <button class="primary" onclick="runTrainTest()">Train / Test</button>
-                <button onclick="runCrossVal()">Cross-Val (k)</button>
-                <button onclick="runLoo()">LOO</button>
-                <button onclick="runBenchmark()">Benchmark All</button>
-                <button onclick="runFeatImp()">Feature Importance</button>
+                <button id="btnMlTT" onclick="setActiveMlBtn('btnMlTT'); runTrainTest()">Train / Test</button>
+                <button id="btnMlCV" onclick="setActiveMlBtn('btnMlCV'); runCrossVal()">Cross-Val (k)</button>
+                <button id="btnMlLOO" onclick="setActiveMlBtn('btnMlLOO'); runLoo()">LOO</button>
+                <button id="btnMlBM" onclick="setActiveMlBtn('btnMlBM'); runBenchmark()">Benchmark All</button>
+                <button id="btnMlFI" onclick="setActiveMlBtn('btnMlFI'); runFeatImp()">Feature Importance</button>
               </div>
               <div id="mlView" style="margin-top:8px;">
                 <div class="res-note">Model results will appear here.</div>
@@ -638,6 +638,12 @@
             <h3>Rough Set Theory (RST)</h3>
             <div class="row">
               <button class="primary" onclick="runRst()">🧩 Compute γ, Core, Reduct & Significance</button>
+              <button onclick="openRulesModal('lem2')">📜 LEM2</button>
+              <button onclick="openRulesModal('mlem2')">📐 MLEM2 (numeric)</button>
+              <button onclick="openRulesModal('dtree')">🌳 Decision Tree</button>
+              <button onclick="openRulesModal('granule')"><img src="/static/granula-icon.png" class="g-icon" alt="" /> Granule ε-Rules</button>
+              <button onclick="openRulesModal('covering')">📋 Covering</button>
+              <button onclick="openRulesModal('exhaustive')">🔎 Exhaustive (≤15a, ≤1000r)</button>
               <button onclick="opPreprocess('discretize')">Discretize (5 bins)</button>
             </div>
             <div id="rstView" style="margin-top:8px;">
@@ -900,6 +906,113 @@
       <div id="resultModalBody" style="overflow-y:auto;max-height:calc(92vh - 72px);"></div>
     </div>
   </div>
+  <div id="looSafeModal" class="modal-backdrop" onclick="if(event.target===this) closeLooSafeModal()">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <span>⚖️ LOO Safe Subset</span>
+        <button onclick="closeLooSafeModal()">Close</button>
+      </div>
+      <div id="looSafeInfo" style="font-size:12px;color:var(--muted);line-height:1.45;"></div>
+      <label style="font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <span>Random sample size (10–250):</span>
+        <input id="looSafeCount" type="number" min="10" max="250" value="200" style="width:110px;" />
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button onclick="closeLooSafeModal()">Cancel</button>
+        <button class="primary" onclick="submitLooSafeModal()">Sample &amp; Run LOO</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sampleModal" class="modal-backdrop" onclick="if(event.target===this) closeSampleModal()">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <span>🎲 Random Sample (by count)</span>
+        <button onclick="closeSampleModal()">Close</button>
+      </div>
+      <div id="sampleInfo" style="font-size:12px;color:var(--muted);"></div>
+      <label style="font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <span>Number of objects:</span>
+        <input id="sampleCount" type="number" min="1" value="100" oninput="updateSamplePreview()" style="width:120px;" />
+      </label>
+      <div id="samplePreview" style="font-size:13px;font-weight:600;color:var(--accent);text-align:center;"></div>
+      <label style="font-size:12px;display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input id="sampleStrat" type="checkbox" checked />
+        <span>Stratified sampling (preserve class ratios)</span>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button onclick="closeSampleModal()">Cancel</button>
+        <button class="primary" onclick="submitSampleModal()">Create Sample</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="attrsModal" class="modal-backdrop" onclick="if(event.target===this) closeAttrsModal()">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header">
+        <span id="attrsModalTitle">🧩 Select &amp; Reorder Attributes</span>
+        <button onclick="closeAttrsModal()">Close</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Check attributes to keep, use <strong>↑/↓</strong> to reorder, and click <strong>Set Target</strong> to move any column to the decision (last) position.</div>
+      <div id="attrsList" style="display:flex;flex-direction:column;gap:5px;max-height:48vh;overflow-y:auto;padding-right:4px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button onclick="closeAttrsModal()">Cancel</button>
+        <button class="primary" onclick="submitAttrsModal()">Apply &amp; Create Dataset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rulesModal" class="modal-backdrop" onclick="if(event.target===this) closeRulesModal()">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="modal-header">
+        <span>📜 Decision Rules (RST)</span>
+        <button onclick="closeRulesModal()">Close</button>
+      </div>
+      <div id="rulesDatasetInfo" style="font-size:12px;color:var(--muted);"></div>
+      <label style="font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <span>Algorithm:</span>
+        <select id="rulesMethod" onchange="updateRulesLimitNote()" style="width:200px;">
+          <option value="lem2">LEM2 (local covering, discretized)</option>
+          <option value="mlem2">MLEM2 (numeric cut-points)</option>
+          <option value="dtree">Decision Tree → IF–THEN rules</option>
+          <option value="granule">c-Granule ε-Interval Rules</option>
+          <option value="covering">Sequential Covering (discretized)</option>
+          <option value="exhaustive">Exhaustive (≤15 attrs, ≤1000 rows)</option>
+        </select>
+      </label>
+      <label style="font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <span>Discretization bins (continuous cols):</span>
+        <input id="rulesBins" type="number" min="2" max="10" value="5" style="width:100px;" />
+      </label>
+      <label id="rulesMaxLenRow" style="font-size:12px;display:none;align-items:center;justify-content:space-between;gap:10px;">
+        <span>Max rule length (1–6):</span>
+        <input id="rulesMaxLen" type="number" min="1" max="6" value="4" style="width:100px;" />
+      </label>
+      <div id="rulesLimitNote" style="font-size:11px;line-height:1.45;color:var(--muted);"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button onclick="closeRulesModal()">Cancel</button>
+        <button class="primary" onclick="submitRulesModal()">Induce Rules</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="classifyRulesModal" class="modal-backdrop" onclick="if(event.target===this) closeClassifyRulesModal()">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <span>📜 Classify with Generated Rules</span>
+        <button onclick="closeClassifyRulesModal()">Close</button>
+      </div>
+      <div id="classifyRulesInfo" style="font-size:12px;color:var(--muted);"></div>
+      <label style="font-size:12px;color:var(--muted);">Target test dataset:
+        <select id="classifyRulesTestSelect" style="width:100%;margin-top:4px;"></select>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button onclick="closeClassifyRulesModal()">Cancel</button>
+        <button class="primary" onclick="submitClassifyRulesModal()">Classify</button>
+      </div>
+    </div>
+  </div>
+
   <div id="classifyModal" class="modal-backdrop" onclick="if(event.target===this) closeClassifyModal()">
     <div class="modal-box" style="width:min(460px,92vw);">
       <div class="modal-header">
@@ -918,6 +1031,12 @@
             <option value="csg">CSG (graded similarity)</option>
             <option value="csg-b">CSG-B (balanced 1/√count_c)</option>
             <option value="csg-eps">CSG-EPS (binary ε-indiscernibility)</option>
+            <option value="lem2">LEM2 Rules (LERS voting)</option>
+            <option value="mlem2">MLEM2 Rules (numeric)</option>
+            <option value="dtree">Decision Tree Rules</option>
+            <option value="granule">c-Granule ε-Interval Rules</option>
+            <option value="covering">Covering Rules (LERS voting)</option>
+            <option value="exhaustive">Exhaustive Rules (≤15a, ≤1000r)</option>
             <option value="logistic regression">Logistic Regression</option>
             <option value="svm">SVM</option>
             <option value="knn">KNN</option>
@@ -2062,48 +2181,67 @@
           const f1 = ds.metrics.f1_weighted ?? ds.metrics.mean_f1 ?? '-';
           const wCount = Array.isArray(ds.metrics.warnings) ? ds.metrics.warnings.length : 0;
           if (wCount > 0) n.style.borderColor = '#f59e0b';
-          const warnBadge = wCount > 0 ? `<div style="margin-top:3px;font-size:10px;font-weight:700;color:#fbbf24;">⚠️ ${wCount} integrity warning${wCount > 1 ? 's' : ''}</div>` : '';
-          n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">Acc: ${acc} · F1: ${f1}</div><div class="meta">typ: model</div>${warnBadge}`;
+          const warnBadge = wCount > 0 ? `<div style="margin-top:3px;font-size:10px;font-weight:700;color:#b45309;">⚠️ ${wCount} integrity warning${wCount > 1 ? 's' : ''}</div>` : '';
+          if (ds.metrics && ds.metrics.is_decision_rules) {
+            n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">${ds.metrics.n_rules} rules · γ=${ds.metrics.gamma}</div><div class="meta">rules (dbl-click / right-click)</div>`;
+          } else {
+            n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">Acc: ${acc} · F1: ${f1}</div><div class="meta">typ: model</div>${warnBadge}`;
+          }
         } else {
           n.innerHTML = `<div class="name">#${ds.id} ${ds.name}</div><div class="meta">${ds.rows} wierszy · ${ds.features} cech · ${ds.classes} klas</div><div class="meta">typ: ${ds.kind}</div>`;
         }
         n.ondblclick = (e) => {
           e.stopPropagation();
           state.activeId = ds.id;
-          if (ds.kind === 'model' && ds.metrics) {
-            if (ds.metrics.is_compare_all) {
-              openResultModal(`📊 Compare granulation methods — ${ds.metrics.dataset}`, _renderCompareAllHtml(ds.metrics));
-            } else if (ds.metrics.is_interactivity_study) {
-              openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${ds.metrics.dataset}`, _renderInteractivityStudyHtml(ds.metrics));
-            } else if (ds.metrics.is_radius_sweep) {
-              openResultModal(`📈 Radius & Method Sweep — ${ds.metrics.dataset}`, _renderRadiusSweepHtml(ds.metrics));
-            } else if (ds.metrics.is_automl_report) {
-              openResultModal(`🤖✨ AutoML Report: ${ds.metrics.dataset}`, _renderAutomlReportHtml(ds.metrics));
-            } else if (ds.metrics.is_noise_test) {
-              openResultModal(`⚡ Noise Stress Test: ${ds.metrics.dataset}`, _renderNoiseTestHtml(ds.metrics));
+          try {
+            if (ds.kind === 'model' && ds.metrics) {
+              if (ds.metrics.is_compare_all) {
+                openResultModal(`📊 Compare granulation methods — ${ds.metrics.dataset}`, _renderCompareAllHtml(ds.metrics));
+              } else if (ds.metrics.is_interactivity_study) {
+                openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${ds.metrics.dataset}`, _renderInteractivityStudyHtml(ds.metrics));
+              } else if (ds.metrics.is_radius_sweep) {
+                openResultModal(`📈 Radius & Method Sweep — ${ds.metrics.dataset}`, _renderRadiusSweepHtml(ds.metrics));
+              } else if (ds.metrics.is_automl_report) {
+                openResultModal(`AutoML Report: ${ds.metrics.dataset}`, _renderAutomlReportHtml(ds.metrics));
+              } else if (ds.metrics.is_noise_test) {
+                openResultModal(`⚡ Noise Stress Test: ${ds.metrics.dataset}`, _renderNoiseTestHtml(ds.metrics));
+              } else if (ds.metrics.is_decision_rules) {
+                openResultModal(`📜 Decision Rules (${(ds.metrics.method || 'rules').toUpperCase()}): ${ds.metrics.dataset}`, _renderDecisionRulesHtml(ds.metrics));
+              } else {
+                renderMlResult(ds.metrics);
+                openResultModal(`#${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
+              }
+              setStatus(`Opened result: ${ds.name}`);
             } else {
-              renderMlResult(ds.metrics);
-              openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
+              document.querySelector('[data-tab="table"]').click();
+              loadDatasetDetail(ds.id);
+              setStatus(`Otwarto dane: ${ds.name}`);
             }
-            setStatus(`Opened result: ${ds.name}`);
-          } else {
-            document.querySelector('[data-tab="table"]').click();
-            loadDatasetDetail(ds.id);
-            setStatus(`Otwarto dane: ${ds.name}`);
+          } catch (err) {
+            setStatus('Error opening node: ' + err.message);
+            console.error(err);
           }
         };
         n.oncontextmenu = (e) => {
           state.activeId = ds.id;
           if (ds.kind === 'model') {
-            showCtxMenu(e, [
-              { label: '📊 Show Model Metrics', action: () => {
+            const items = [];
+            if (ds.metrics && ds.metrics.is_decision_rules) {
+              items.push({ label: '📜 View Induced Rules', action: () => {
+                openResultModal(`📜 Decision Rules (${ds.metrics.method.toUpperCase()}): ${ds.metrics.dataset}`, _renderDecisionRulesHtml(ds.metrics));
+              }});
+              items.push({ label: '🎯 Classify Dataset with These Rules...', action: () => openClassifyRulesModal(ds.id) });
+              items.push('sep');
+            } else {
+              items.push({ label: '📊 Show Model Metrics', action: () => {
                 renderMlResult(ds.metrics);
-                openResultModal(`🤖 #${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
-              }},
-              { label: '✏️ Rename', action: () => renameNode(ds.id, ds.name) },
-              'sep',
-              { label: '🗑️ Delete Node', danger: true, action: () => opDelete(ds.id) }
-            ]);
+                openResultModal(`#${ds.id} ${ds.name}`, document.getElementById('mlView').innerHTML);
+              }});
+            }
+            items.push({ label: '✏️ Rename', action: () => renameNode(ds.id, ds.name) });
+            items.push('sep');
+            items.push({ label: '🗑️ Delete Node', danger: true, action: () => opDelete(ds.id) });
+            showCtxMenu(e, items);
           } else {
             showCtxMenu(e, [
               { label: '👁️ View Data & Stats', action: () => {
@@ -2132,7 +2270,16 @@
                 { label: '🔍 Remove Outliers', action: () => { state.activeId = ds.id; opOutliers(); } },
                 { label: '⚖️ Balance Classes', action: () => { state.activeId = ds.id; opBalance(); } },
                 { label: '🗑️ Remove Duplicates', action: () => { state.activeId = ds.id; opDedup(); } },
-                { label: '🎲 Random Sample (50%)', action: () => { state.activeId = ds.id; opSample(); } }
+                { label: '🎲 Random Sample (by count)...', action: () => openSampleModal(ds.id) },
+                { label: '🧩 Select & Reorder Attributes...', action: () => openAttrsModal(ds.id) }
+              ]},
+              { label: '📜 Rules', children: [
+                { label: '📜 LEM2 Rules...', action: () => openRulesModal('lem2', ds.id) },
+                { label: '📐 MLEM2 (numeric, no binning)...', action: () => openRulesModal('mlem2', ds.id) },
+                { label: '🌳 Decision Tree → Rules...', action: () => openRulesModal('dtree', ds.id) },
+                { label: '<img src="/static/granula-icon.png" class="g-icon" alt="" /> c-Granule ε-Rules...', action: () => openRulesModal('granule', ds.id) },
+                { label: '📋 Sequential Covering...', action: () => openRulesModal('covering', ds.id) },
+                { label: '🔎 Exhaustive (≤15 attrs, ≤1000 rows)...', action: () => openRulesModal('exhaustive', ds.id) }
               ]},
               { label: '🔮 XAI (Explain)', children: [
                 { label: '✨ Shapley Values (Beeswarm)', action: () => { state.activeId = ds.id; openPlotModal(ds.id, 'shap_values', 'Shapley Values (SHAP Beeswarm)'); } },
@@ -2483,17 +2630,17 @@
           <span class="ctx-help">How to read: diagonal cells in the Confusion Matrix are correct predictions (green), off-diagonal are errors (red). The Radar shows 5 balanced metrics (0–100%).</span>
         </div>`;
         if (Array.isArray(r.warnings) && r.warnings.length) {
-          html += `<div style="background:rgba(245,158,11,0.14);border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-            <div style="font-weight:700;font-size:12px;color:#fbbf24;margin-bottom:4px;">⚠️ Integrity / Data Leakage Monitor (${r.warnings.length})</div>`;
+          html += `<div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;margin-bottom:10px;color:#78350f;">
+            <div style="font-weight:700;font-size:12px;color:#b45309;margin-bottom:4px;">⚠️ Integrity / Data Leakage Monitor (${r.warnings.length})</div>`;
           r.warnings.forEach(w => {
-            const col = w.severity === 'critical' ? '#fca5a5' : (w.severity === 'high' ? '#fdba74' : '#fde68a');
+            const col = w.severity === 'critical' ? '#b91c1c' : (w.severity === 'high' ? '#c2410c' : '#92400e');
             html += `<div style="font-size:12px;margin-top:4px;"><strong style="color:${col};">[${(w.severity || 'warn').toUpperCase()}] ${w.title}:</strong> ${w.detail}</div>`;
           });
           html += `</div>`;
         }
         if (Array.isArray(r.auto_preprocessing) && r.auto_preprocessing.length) {
-          html += `<div style="background:rgba(56,189,248,0.12);border:1px solid #38bdf8;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-            <div style="font-weight:700;font-size:12px;color:#7dd3fc;margin-bottom:4px;">🧠 Auto-Preprocessing Alignment (${r.auto_preprocessing.length})</div>`;
+          html += `<div style="background:#f0f9ff;border:1px solid #38bdf8;border-radius:8px;padding:10px 12px;margin-bottom:10px;color:#0c4a6e;">
+            <div style="font-weight:700;font-size:12px;color:#0369a1;margin-bottom:4px;">Auto-Preprocessing Alignment (${r.auto_preprocessing.length})</div>`;
           r.auto_preprocessing.forEach(step => {
             html += `<div style="font-size:12px;margin-top:3px;">• ${step}</div>`;
           });
@@ -2608,13 +2755,46 @@
         setStatus(`CV done: mean_accuracy=${r.mean_accuracy} (double-click icon to view results)`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }
+    function setActiveMlBtn(btnId) {
+      ['btnMlTT', 'btnMlCV', 'btnMlLOO', 'btnMlBM', 'btnMlFI'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('primary', id === btnId);
+      });
+    }
     async function runLoo(quiet = false) {
       try {
         const id = requireActive();
+        const ds = state.datasets.find(d => d.id === id);
+        if (ds && ds.rows > 250) {
+          openLooSafeModal(ds);
+          return;
+        }
         const r = await api('/api/ml/loo', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, clf_name: document.getElementById('mlClf').value }) });
         renderMlResult(r);
         await refreshDatasets();
         setStatus(`LOO done: accuracy=${r.accuracy} (double-click icon to view results)`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    let looSafeTargetId = null;
+    function openLooSafeModal(ds) {
+      looSafeTargetId = ds.id;
+      document.getElementById('looSafeInfo').textContent = `Dataset "${ds.name}" has ${ds.rows} rows (safe server limit for LOO: 250). Choose a random subset size to extract and evaluate:`;
+      const inp = document.getElementById('looSafeCount');
+      inp.value = Math.min(200, ds.rows);
+      inp.max = 250;
+      document.getElementById('looSafeModal').classList.add('open');
+      setTimeout(() => inp.focus(), 50);
+    }
+    function closeLooSafeModal() { document.getElementById('looSafeModal').classList.remove('open'); }
+    async function submitLooSafeModal() {
+      const n = Math.max(10, Math.min(250, parseInt(document.getElementById('looSafeCount').value || '200', 10)));
+      closeLooSafeModal();
+      try {
+        setStatus(`Extracting random ${n}-row subset & running LOO...`);
+        const r = await api('/api/ml/loo', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: looSafeTargetId, clf_name: document.getElementById('mlClf').value, sample_size: n }) });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`LOO done on ${r.used_rows}/${r.sampled_from} rows: accuracy=${r.accuracy}`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }
     async function runBenchmark(quiet = false) {
@@ -2652,13 +2832,229 @@
       e.target.value = '';
     });
 
-    async function opSample() {
+    async function opSample() { openSampleModal(); }
+
+    let sampleTargetId = null;
+    function openSampleModal(dsId = null) {
+      try { sampleTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === sampleTargetId);
+      if (!ds) return;
+      document.getElementById('sampleInfo').textContent = `Dataset "${ds.name}" has ${ds.rows} rows.`;
+      const inp = document.getElementById('sampleCount');
+      inp.max = ds.rows;
+      inp.value = Math.max(1, Math.min(ds.rows, Math.round(ds.rows * 0.5)));
+      document.getElementById('sampleStrat').checked = true;
+      updateSamplePreview();
+      document.getElementById('sampleModal').classList.add('open');
+      setTimeout(() => inp.focus(), 50);
+    }
+    function updateSamplePreview() {
+      const ds = state.datasets.find(d => d.id === sampleTargetId);
+      if (!ds) return;
+      const n = Math.max(1, Math.min(ds.rows, parseInt(document.getElementById('sampleCount').value || '1', 10)));
+      const pct = ((n / ds.rows) * 100).toFixed(1);
+      document.getElementById('samplePreview').textContent = `${n} of ${ds.rows} objects (${pct}%)`;
+    }
+    function closeSampleModal() { document.getElementById('sampleModal').classList.remove('open'); }
+    async function submitSampleModal() {
+      const ds = state.datasets.find(d => d.id === sampleTargetId);
+      if (!ds) return;
+      const count = Math.max(1, Math.min(ds.rows, parseInt(document.getElementById('sampleCount').value || '1', 10)));
+      const stratified = document.getElementById('sampleStrat').checked;
+      closeSampleModal();
       try {
-        const id = requireActive();
-        const ds = await api(`/api/datasets/${id}/sample`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ fraction: 0.5 }) });
-        state.activeId = ds.id;
+        const res = await api(`/api/datasets/${sampleTargetId}/sample`, {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ count, stratified })
+        });
+        state.activeId = res.id;
         await refreshDatasets();
-        setStatus(`Created 50% sample: ${ds.name}`);
+        setStatus(`Created sample (${count} rows): ${res.name}`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    let attrsTargetId = null;
+    let attrsOrder = [];
+    let attrsChecked = {};
+    let attrsDecision = '';
+    async function openAttrsModal(dsId = null) {
+      try { attrsTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      try {
+        const detail = await api(`/api/datasets/${attrsTargetId}?limit=1`);
+        const cols = (detail.columns || []).map(String);
+        if (cols.length < 2) { setStatus('Dataset needs at least 2 columns.'); return; }
+        attrsOrder = cols.slice();
+        attrsChecked = {};
+        cols.forEach(c => { attrsChecked[c] = true; });
+        attrsDecision = cols[cols.length - 1];
+        document.getElementById('attrsModalTitle').textContent = `🧩 Select & Reorder Attributes — ${detail.name}`;
+        renderAttrsList();
+        document.getElementById('attrsModal').classList.add('open');
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+    function renderAttrsList() {
+      const box = document.getElementById('attrsList');
+      box.innerHTML = '';
+      attrsOrder.forEach((col, i) => {
+        const isDec = (col === attrsDecision);
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:' + (isDec ? '#edf5f3' : '#fff') + ';';
+        row.innerHTML = `
+          <input type="checkbox" ${attrsChecked[col] ? 'checked' : ''} ${isDec ? 'disabled' : ''} onchange="attrsChecked[attrsOrder[${i}]]=this.checked" />
+          <span style="flex:1;font-size:12px;font-weight:${isDec ? '700' : '500'};" class="mono">${col}${isDec ? ' <span style="color:var(--accent);font-family:inherit;font-size:11px;">(decision / last)</span>' : ''}</span>
+          <button style="padding:2px 6px;font-size:11px;" ${i===0?'disabled':''} onclick="moveAttr(${i}, -1)" title="Move up">↑</button>
+          <button style="padding:2px 6px;font-size:11px;" ${i===attrsOrder.length-1?'disabled':''} onclick="moveAttr(${i}, 1)" title="Move down">↓</button>
+          <button style="padding:2px 7px;font-size:11px;${isDec?'background:var(--accent);color:#fff;border-color:var(--accent);':''}" onclick="setDecisionAttrIdx(${i})" title="Set as decision (last column)">${isDec ? '✓ Target' : 'Set Target'}</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+    function moveAttr(idx, delta) {
+      const ni = idx + delta;
+      if (ni < 0 || ni >= attrsOrder.length) return;
+      const tmp = attrsOrder[idx];
+      attrsOrder[idx] = attrsOrder[ni];
+      attrsOrder[ni] = tmp;
+      renderAttrsList();
+    }
+    function setDecisionAttrIdx(idx) {
+      const col = attrsOrder[idx];
+      if (col === undefined) return;
+      setDecisionAttr(col);
+    }
+    function setDecisionAttr(col) {
+      attrsDecision = col;
+      attrsChecked[col] = true;
+      attrsOrder = attrsOrder
+        .filter(c => c !== col)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+      attrsOrder.push(col);
+      renderAttrsList();
+    }
+    function closeAttrsModal() { document.getElementById('attrsModal').classList.remove('open'); }
+    async function submitAttrsModal() {
+      const selected = attrsOrder.filter(c => attrsChecked[c] || c === attrsDecision);
+      if (selected.length < 2) { setStatus('Select at least 1 conditional attribute + 1 decision.'); return; }
+      closeAttrsModal();
+      try {
+        const res = await api(`/api/datasets/${attrsTargetId}/select-attributes`, {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ columns: selected, decision_col: attrsDecision })
+        });
+        state.activeId = res.id;
+        await refreshDatasets();
+        setStatus(`Created dataset ${res.name} (${selected.length - 1} attrs, target="${attrsDecision}")`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    let rulesTargetId = null;
+    function openRulesModal(defaultMethod = 'lem2', dsId = null) {
+      try { rulesTargetId = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
+      const ds = state.datasets.find(d => d.id === rulesTargetId);
+      document.getElementById('rulesMethod').value = defaultMethod;
+      document.getElementById('rulesDatasetInfo').textContent = ds ? `Dataset: "${ds.name}" (${ds.rows} rows, ${ds.features} conditional attrs)` : '';
+      updateRulesLimitNote();
+      document.getElementById('rulesModal').classList.add('open');
+    }
+    function updateRulesLimitNote() {
+      const m = document.getElementById('rulesMethod').value;
+      const ds = state.datasets.find(d => d.id === rulesTargetId);
+      const isEx = (m === 'exhaustive');
+      const needsLen = (m === 'exhaustive' || m === 'dtree' || m === 'granule');
+      document.getElementById('rulesMaxLenRow').style.display = needsLen ? 'flex' : 'none';
+      const noteEl = document.getElementById('rulesLimitNote');
+      if (isEx) {
+        const over = ds && (ds.features > 15 || ds.rows > 1000);
+        noteEl.style.color = over ? 'var(--err)' : 'var(--warn)';
+        noteEl.textContent = over
+          ? `⚠️ Dataset exceeds Exhaustive server limits (max 15 attrs, max 1000 rows). Reduce via Attributes/Sample or choose LEM2 / MLEM2 / DTree / Granule.`
+          : `Safety limits: max 15 attrs, max 1000 rows, max 8s timeout, max 2000 rules.`;
+      } else if (m === 'mlem2') {
+        noteEl.style.color = 'var(--muted)';
+        noteEl.textContent = `Modified LEM2 on numeric half-intervals (<= / >) — no pre-discretization needed.`;
+      } else if (m === 'dtree') {
+        noteEl.style.color = 'var(--muted)';
+        noteEl.textContent = `Extracts root-to-leaf IF–THEN numeric rules from a Decision Tree (Max length = tree depth).`;
+      } else if (m === 'granule') {
+        noteEl.style.color = 'var(--muted)';
+        noteEl.textContent = `Builds c-Granule ε=0.15 interval rules from homogeneous granules (Max length = top stable attrs per rule).`;
+      } else {
+        noteEl.style.color = 'var(--muted)';
+        noteEl.textContent = `Fast greedy covering over lower approximations (rule cap: 1000, continuous columns auto-discretized).`;
+      }
+    }
+    function closeRulesModal() { document.getElementById('rulesModal').classList.remove('open'); }
+    function _escHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function _renderDecisionRulesHtml(r) {
+      const mName = (r && r.method ? String(r.method) : 'rules').toUpperCase();
+      let html = `<div class="ctx-banner">
+        <span><strong>Method:</strong> ${_escHtml(mName)}</span>
+        <span><strong>Rows / Attrs:</strong> ${r.rows ?? '-'} / ${r.attributes ?? '-'}</span>
+        <span><strong>γ (consistency):</strong> ${r.gamma ?? '-'}</span>
+        <span><strong>Time:</strong> ${r.time_ms ?? '-'} ms</span>
+        ${r.discretized_cols && r.discretized_cols.length ? `<span><strong>Discretized (${r.bins} bins):</strong> ${r.discretized_cols.length} cols</span>` : ''}
+      </div>`;
+      html += `<div class="kpi-row">
+        <div class="kpi-card ok"><span class="kpi-label">Rules Induced</span><span class="kpi-val">${r.n_rules ?? 0}</span></div>
+        <div class="kpi-card accent"><span class="kpi-label">Avg Length</span><span class="kpi-val">${r.avg_length ?? 0}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Avg Support</span><span class="kpi-val">${r.avg_support ?? 0}</span></div>
+        <div class="kpi-card warn"><span class="kpi-label">Positive Region</span><span class="kpi-val">${r.positive_region_size ?? 0}/${r.rows ?? 0}</span></div>
+      </div>`;
+      if (r.truncated) html += `<div style="margin:6px 0 10px;padding:8px 10px;border-radius:6px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;font-size:12px;">⚠️ ${_escHtml(r.truncated_reason)}</div>`;
+      html += `<table><thead><tr><th>#</th><th>Rule</th><th>Decision</th><th>Supp</th><th>Conf</th><th>Cov</th><th>Len</th></tr></thead><tbody>`;
+      (r.rules || []).slice(0, 200).forEach((rl, i) => {
+        html += `<tr><td>${i + 1}</td><td class="mono" style="font-size:11px;">${_escHtml(rl.text)}</td><td><strong>${_escHtml(rl.decision)}</strong></td><td>${rl.support ?? 0}</td><td>${fmtPct(rl.confidence ?? 0)}</td><td>${fmtPct(rl.coverage ?? 0)}</td><td>${rl.length ?? 0}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      if ((r.n_rules || 0) > 200) html += `<div class="res-note">Showing top 200 of ${r.n_rules} rules (all ${r.n_rules} rules are saved on the node for classification).</div>`;
+      return html;
+    }
+    let classifyRulesNodeId = null;
+    function openClassifyRulesModal(rulesNodeId) {
+      classifyRulesNodeId = rulesNodeId;
+      const rNode = state.datasets.find(d => d.id === rulesNodeId);
+      const dsList = state.datasets.filter(d => d.kind !== 'model');
+      if (!dsList.length) { setStatus('Load a test dataset first.'); return; }
+      document.getElementById('classifyRulesInfo').textContent = rNode
+        ? `Using ${rNode.metrics?.n_rules || '?'} pre-generated ${rNode.metrics?.method?.toUpperCase() || ''} rules from #${rNode.id} (${rNode.name}).`
+        : '';
+      const sel = document.getElementById('classifyRulesTestSelect');
+      sel.innerHTML = dsList.map(d => `<option value="${d.id}">#${d.id} ${d.name} (${d.rows} rows, ${d.features} feats)</option>`).join('');
+      const testGuess = dsList.find(d => /_test/i.test(d.name));
+      if (testGuess) sel.value = String(testGuess.id);
+      document.getElementById('classifyRulesModal').classList.add('open');
+    }
+    function closeClassifyRulesModal() { document.getElementById('classifyRulesModal').classList.remove('open'); }
+    async function submitClassifyRulesModal() {
+      const testId = parseInt(document.getElementById('classifyRulesTestSelect').value, 10);
+      closeClassifyRulesModal();
+      try {
+        setStatus('Classifying test set with pre-generated rules...');
+        const r = await api('/api/rst/rules/classify', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ rules_node_id: classifyRulesNodeId, test_dataset_id: testId })
+        });
+        renderMlResult(r);
+        await refreshDatasets();
+        setStatus(`Rules classification done: acc=${fmtPct(r.accuracy)} (unmatched ${r.unmatched_pct}%) — double-click icon for details`);
+      } catch (e) { setStatus('Error: ' + e.message); }
+    }
+
+    async function submitRulesModal() {
+      const method = document.getElementById('rulesMethod').value;
+      const bins = parseInt(document.getElementById('rulesBins').value || '5', 10);
+      const max_len = parseInt(document.getElementById('rulesMaxLen').value || '4', 10);
+      closeRulesModal();
+      try {
+        setStatus(`Inducing ${method.toUpperCase()} decision rules...`);
+        const r = await api('/api/rst/rules', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ dataset_id: rulesTargetId, method, bins, max_len, max_rules: 2000, timeout_s: 8.0 })
+        });
+        await refreshDatasets();
+        setStatus(`${method.toUpperCase()} done: ${r.n_rules} rules (${r.time_ms} ms) — double-click icon to view rules`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }
 

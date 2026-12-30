@@ -372,6 +372,8 @@ def parse_table_bytes(content: bytes, filename: str) -> pd.DataFrame:
 
 
 def prepare_xy(df: pd.DataFrame):
+    if df is None:
+        raise HTTPException(status_code=400, detail="Selected node is a model result, not a dataset. Please select a dataset node first.")
     if df.shape[1] < 2:
         raise ValueError("Dataset must have at least 1 feature column and 1 decision column.")
     X_df = df.iloc[:, :-1].copy()
@@ -483,7 +485,14 @@ class SplitReq(BaseModel):
     test_size: float = 0.3
 
 class SampleReq(BaseModel):
-    fraction: float = 0.5
+    fraction: Optional[float] = 0.5
+    count: Optional[int] = None
+    stratified: bool = True
+    random_state: int = 42
+
+class SelectAttrsReq(BaseModel):
+    columns: List[str]
+    decision_col: Optional[str] = None
 
 class FilterReq(BaseModel):
     class_value: str
@@ -533,6 +542,8 @@ class CrossValReq(BaseModel):
 class LooReq(BaseModel):
     dataset_id: Optional[int] = None
     clf_name: str = "random forest"
+    sample_size: Optional[int] = None
+    random_state: int = 42
 
 class BenchmarkReq(BaseModel):
     dataset_id: Optional[int] = None
@@ -550,6 +561,18 @@ class WhatIfReq(BaseModel):
 
 class RstReq(BaseModel):
     dataset_id: Optional[int] = None
+
+class DecisionRulesReq(BaseModel):
+    dataset_id: Optional[int] = None
+    method: str = "lem2"
+    bins: int = 5
+    max_len: int = 4
+    max_rules: int = 1000
+    timeout_s: float = 8.0
+
+class ClassifyWithRulesReq(BaseModel):
+    rules_node_id: int
+    test_dataset_id: int
 
 class ChatReq(BaseModel):
     message: str
@@ -743,9 +766,64 @@ def sample_dataset(ds_id: int, req: SampleReq):
     if ds_id not in ws.datasets:
         raise HTTPException(status_code=404, detail=f"Dataset {ds_id} not found.")
     entry = ws.datasets[ds_id]
-    frac = max(0.01, min(1.0, req.fraction))
-    sampled = entry["df"].sample(frac=frac, random_state=42)
-    new_id = ws.add_dataset(f"{entry['name']}_sample_{int(frac*100)}p", sampled, parent_id=ds_id, kind="derived")
+    df = entry["df"]
+    total = len(df)
+    if total == 0:
+        raise HTTPException(status_code=400, detail="Dataset is empty.")
+    if req.count is not None:
+        n_target = max(1, min(int(req.count), total))
+        label = f"{n_target}rows"
+    else:
+        frac = max(0.01, min(1.0, float(req.fraction or 0.5)))
+        n_target = max(1, min(int(round(total * frac)), total))
+        label = f"{int(round(frac * 100))}p"
+    if n_target == total:
+        sampled = df.sample(frac=1.0, random_state=req.random_state).reset_index(drop=True)
+    else:
+        y_col = df.iloc[:, -1].astype(str)
+        vc = y_col.value_counts()
+        can_strat = bool(req.stratified) and len(vc) > 1 and int(vc.min()) >= 2 and n_target >= len(vc)
+        if can_strat:
+            idx, _ = train_test_split(
+                np.arange(total), train_size=n_target, stratify=y_col.values, random_state=req.random_state
+            )
+            sampled = df.iloc[np.sort(idx)].reset_index(drop=True)
+        else:
+            sampled = df.sample(n=n_target, random_state=req.random_state).reset_index(drop=True)
+    new_id = ws.add_dataset(f"{entry['name']}_sample_{label}", sampled, parent_id=ds_id, kind="derived")
+    ws.log(f"Sampled {n_target}/{total} rows from #{ds_id} {entry['name']} -> #{new_id}")
+    return serialize_ds_summary(ws.datasets[new_id])
+
+
+@app.post("/api/datasets/{ds_id}/select-attributes")
+def select_attributes(ds_id: int, req: SelectAttrsReq):
+    if ds_id not in ws.datasets:
+        raise HTTPException(status_code=404, detail=f"Dataset {ds_id} not found.")
+    entry = ws.datasets[ds_id]
+    df = entry["df"]
+    if df is None:
+        raise HTTPException(status_code=400, detail="Selected node does not contain a dataset.")
+    existing = [str(c) for c in df.columns]
+    col_map = {str(c): c for c in df.columns}
+    chosen: List[str] = []
+    seen = set()
+    for c in req.columns:
+        cs = str(c)
+        if cs in col_map and cs not in seen:
+            chosen.append(cs)
+            seen.add(cs)
+    if req.decision_col is not None:
+        ds_col = str(req.decision_col)
+        if ds_col not in col_map:
+            raise HTTPException(status_code=400, detail=f"Decision column '{ds_col}' not found.")
+        chosen = [c for c in chosen if c != ds_col] + [ds_col]
+    if len(chosen) < 2:
+        raise HTTPException(status_code=400, detail="Select at least 1 conditional attribute and 1 decision attribute.")
+    sub_df = df[[col_map[c] for c in chosen]].copy()
+    new_id = ws.add_dataset(f"{entry['name']}_attrs_{len(chosen)-1}+d", sub_df, parent_id=ds_id, kind="derived")
+    ws.datasets[new_id]["selected_columns"] = chosen
+    ws.datasets[new_id]["decision_col"] = chosen[-1]
+    ws.log(f"Selected/reordered {len(chosen)} columns (decision='{chosen[-1]}') from #{ds_id} -> #{new_id}")
     return serialize_ds_summary(ws.datasets[new_id])
 
 
@@ -1788,9 +1866,36 @@ def run_cross_val(req: CrossValReq):
 def run_loo(req: LooReq):
     ds_id, note = ws.resolve_id(req.dataset_id)
     entry = ws.datasets[ds_id]
-    X, y, _, _ = prepare_xy(entry["df"])
-    if len(X) > 250:
-        raise HTTPException(status_code=400, detail="Dataset too large for LOO (>250 rows). Use cross-validation instead.")
+    orig_df = entry["df"]
+    total_rows = int(len(orig_df))
+    used_ds_id = ds_id
+    sampled_from = None
+    LOO_MAX_SAFE = 250
+
+    if total_rows > LOO_MAX_SAFE:
+        if req.sample_size is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Dataset has {total_rows} rows (safe LOO limit is {LOO_MAX_SAFE}). Specify sample_size (e.g. 200) to randomly sample a safe subset."
+            )
+        n_sub = max(10, min(int(req.sample_size), LOO_MAX_SAFE))
+        y_col = orig_df.iloc[:, -1].astype(str)
+        vc = y_col.value_counts()
+        can_strat = len(vc) > 1 and int(vc.min()) >= 2 and n_sub >= len(vc)
+        if can_strat:
+            idx, _ = train_test_split(
+                np.arange(total_rows), train_size=n_sub, stratify=y_col.values, random_state=req.random_state
+            )
+            sub_df = orig_df.iloc[np.sort(idx)].reset_index(drop=True)
+        else:
+            sub_df = orig_df.sample(n=n_sub, random_state=req.random_state).reset_index(drop=True)
+        used_ds_id = ws.add_dataset(f"{entry['name']}_loo_{n_sub}", sub_df, parent_id=ds_id, kind="derived")
+        sampled_from = total_rows
+        X, y, _, _ = prepare_xy(sub_df)
+        note = (note + " | " if note else "") + f"Sampled {n_sub}/{total_rows} rows (seed={req.random_state}) as safe LOO subset #{used_ds_id}."
+    else:
+        X, y, _, _ = prepare_xy(orig_df)
+
     clf_label, _ = get_classifier(req.clf_name)
     loo = LeaveOneOut()
     y_true, y_pred = [], []
@@ -1801,9 +1906,17 @@ def run_loo(req: LooReq):
         y_pred.append(clf.predict(X[te])[0])
     acc = round(float(accuracy_score(y_true, y_pred)), 4)
     f1 = round(float(f1_score(y_true, y_pred, average="weighted", zero_division=0)), 4)
-    ws.add_history({"action": "loo", "dataset": entry["name"], "clf": clf_label, "accuracy": acc, "f1": f1})
-    result = {"dataset": entry["name"], "classifier": clf_label, "accuracy": acc, "f1_weighted": f1, "note": note}
-    ws.add_model_node(f"LOO: {clf_label}", ds_id, result)
+    ws.add_history({"action": "loo", "dataset": ws.datasets[used_ds_id]["name"], "clf": clf_label, "accuracy": acc, "f1": f1})
+    result = {
+        "dataset": ws.datasets[used_ds_id]["name"],
+        "classifier": clf_label,
+        "accuracy": acc,
+        "f1_weighted": f1,
+        "used_rows": int(len(X)),
+        "sampled_from": sampled_from,
+        "note": note,
+    }
+    ws.add_model_node(f"LOO: {clf_label}", used_ds_id, result)
     return result
 
 
@@ -1865,13 +1978,26 @@ def classify_pair(req: ClassifyPairReq):
     te_entry = ws.datasets[req.test_dataset_id]
     if tr_entry.get("df") is None or te_entry.get("df") is None:
         raise HTTPException(status_code=400, detail="Both selections must be dataset nodes, not model nodes.")
-    X_tr, y_tr, le, _ = prepare_xy(tr_entry["df"])
-    X_te, y_te_raw, _, _ = prepare_xy(te_entry["df"])
+    tr_df_use = tr_entry["df"]
+    te_df_use = te_entry["df"]
+    attr_align_notes = []
+    tr_cols_str = [str(c) for c in tr_df_use.columns]
+    te_cols_str = [str(c) for c in te_df_use.columns]
+    if tr_cols_str != te_cols_str:
+        te_map = {str(c): c for c in te_df_use.columns}
+        if all(c in te_map for c in tr_cols_str):
+            te_df_use = te_df_use[[te_map[c] for c in tr_cols_str]].copy()
+            msg_align = f"Auto-Attribute Alignment: aligned test #{te_entry['id']} columns & decision target ('{tr_cols_str[-1]}') to match training #{tr_entry['id']} ({len(tr_cols_str) - 1} attrs + target)."
+            attr_align_notes.append(msg_align)
+            ws.log(f"[AUTO-ATTR-ALIGN] {msg_align}")
+
+    X_tr, y_tr, le, _ = prepare_xy(tr_df_use)
+    X_te, y_te_raw, _, _ = prepare_xy(te_df_use)
     # Align feature columns count if needed
     min_cols = min(X_tr.shape[1], X_te.shape[1])
     X_tr, X_te = X_tr[:, :min_cols], X_te[:, :min_cols]
     # Encode test labels using train LabelEncoder when possible
-    te_labels = te_entry["df"].iloc[:, -1].astype(str).values
+    te_labels = te_df_use.iloc[:, -1].astype(str).values
     try:
         y_te = le.transform(te_labels)
     except Exception:
@@ -1894,7 +2020,7 @@ def classify_pair(req: ClassifyPairReq):
 
     tr_chain = _prep_chain(req.train_dataset_id)
     te_ids_in_chain = {cid for cid, _ in _prep_chain(req.test_dataset_id)}
-    applied_steps = []
+    applied_steps = list(attr_align_notes)
     if tr_chain and X_tr.shape[1] == X_te.shape[1]:
         te_cols = list(te_entry["df"].columns[:-1])[:min_cols]
         for step_id, meta in tr_chain:
@@ -1924,7 +2050,23 @@ def classify_pair(req: ClassifyPairReq):
         ws.log(f"[AUTO-PREPROCESS] Aligned test #{te_entry['id']} to train #{tr_entry['id']}: " + "; ".join(applied_steps))
 
     clf_key = (req.clf_name or "random forest").strip().lower()
-    if clf_key in ("csg", "csg-b", "csg-eps") and cgran is not None:
+    if clf_key in ("lem2", "covering", "exhaustive", "dtree", "mlem2", "granule"):
+        from web.decision_rules import classify_with_rules
+        clf_label = f"RULES-{clf_key.upper()}"
+        try:
+            rr = classify_with_rules(tr_df_use, te_df_use, method=clf_key, bins=5, max_len=4, max_rules=1000, timeout_s=8.0)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        pred_labels = rr["y_pred_labels"]
+        y_pred = np.array([
+            int(np.where(le.classes_ == lbl)[0][0]) if lbl in le.classes_ else 0
+            for lbl in pred_labels
+        ], dtype=int)
+        applied_steps.append(
+            f"Rule classifier {clf_key.upper()}: {rr['n_rules']} rules (avg len {rr['avg_length']}), "
+            f"unmatched {rr['unmatched_count']}/{len(pred_labels)} ({rr['unmatched_pct']}%, fallback='{rr['majority_fallback']}')."
+        )
+    elif clf_key in ("csg", "csg-b", "csg-eps") and cgran is not None:
         clf_label = clf_key.upper()
         X_tr_sc, X_te_sc = cgran.scale(X_tr, X_te)
         k_cls = int(len(le.classes_))
@@ -2429,6 +2571,87 @@ def rst_analyze(req: RstReq):
         "rules": rules,
         "note": note,
     }
+
+
+@app.post("/api/rst/rules")
+def run_decision_rules(req: DecisionRulesReq):
+    from web.decision_rules import induce_decision_rules
+    ds_id, note = ws.resolve_id(req.dataset_id)
+    entry = ws.datasets[ds_id]
+    df = entry.get("df")
+    if df is None:
+        raise HTTPException(status_code=400, detail="Selected node does not contain a dataset.")
+    try:
+        res = induce_decision_rules(
+            df,
+            method=req.method,
+            bins=req.bins,
+            max_len=req.max_len,
+            max_rules=max(50, min(int(req.max_rules), 2000)),
+            timeout_s=max(1.0, min(float(req.timeout_s), 15.0)),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    spec = res.pop("_spec", None)
+    res["is_decision_rules"] = True
+    res["dataset"] = entry["name"]
+    res["note"] = note
+    majority_cls = str(df.iloc[:, -1].fillna("?").astype(str).value_counts().index[0])
+    all_rules = res["rules"]
+    res_display = dict(res)
+    res_display["rules"] = all_rules[:200]
+    ws.add_history({"action": f"rules_{res['method']}", "dataset": entry["name"], "n_rules": res["n_rules"]})
+    node_id = ws.add_model_node(f"Rules: {res['method'].upper()} ({res['n_rules']})", ds_id, res_display)
+    ws.datasets[node_id]["rules_artifact"] = {
+        "rules": all_rules,
+        "disc_spec": spec,
+        "majority_cls": majority_cls,
+        "method": res["method"],
+        "train_name": entry["name"],
+    }
+    return res_display
+
+
+@app.post("/api/rst/rules/classify")
+def classify_with_rules_node(req: ClassifyWithRulesReq):
+    from web.decision_rules import classify_with_existing_rules
+    if req.rules_node_id not in ws.datasets or req.test_dataset_id not in ws.datasets:
+        raise HTTPException(status_code=404, detail="Rules node or test dataset not found.")
+    r_entry = ws.datasets[req.rules_node_id]
+    te_entry = ws.datasets[req.test_dataset_id]
+    art = r_entry.get("rules_artifact")
+    if not art:
+        raise HTTPException(status_code=400, detail="Selected node does not contain stored decision rules.")
+    te_df = te_entry.get("df")
+    if te_df is None:
+        raise HTTPException(status_code=400, detail="Target test node must be a dataset, not a model node.")
+    out = classify_with_existing_rules(art["rules"], art["disc_spec"], art["majority_cls"], te_df)
+    y_true_lbl = te_df.iloc[:, -1].astype(str).tolist()
+    y_pred_lbl = out["y_pred_labels"]
+    all_labels = sorted(set(y_true_lbl) | set(y_pred_lbl))
+    acc = round(float(accuracy_score(y_true_lbl, y_pred_lbl)), 4)
+    f1 = round(float(f1_score(y_true_lbl, y_pred_lbl, average="weighted", zero_division=0)), 4)
+    cm = confusion_matrix(y_true_lbl, y_pred_lbl, labels=all_labels).tolist()
+    clf_label = f"RULES-{art['method'].upper()}"
+    result = {
+        "train_dataset": f"#{r_entry['id']} {r_entry['name']}",
+        "test_dataset": te_entry["name"],
+        "classifier": clf_label,
+        "accuracy": acc,
+        "f1_weighted": f1,
+        "confusion_matrix": cm,
+        "classes": all_labels,
+        "unmatched_count": out["unmatched_count"],
+        "unmatched_pct": out["unmatched_pct"],
+        "note": (
+            f"Classified #{te_entry['id']} ({te_entry['name']}) using {len(art['rules'])} pre-generated "
+            f"{art['method'].upper()} rules from #{r_entry['id']} (unmatched: {out['unmatched_count']}/{len(y_pred_lbl)}, "
+            f"{out['unmatched_pct']}%, fallback='{out['majority_fallback']}')."
+        ),
+    }
+    ws.add_history({"action": "classify_rules", "rules": r_entry["name"], "test": te_entry["name"], "accuracy": acc, "f1": f1})
+    ws.add_model_node(f"Classify: {clf_label}", te_entry["id"], result, parent_ids=[req.rules_node_id, req.test_dataset_id])
+    return result
 
 
 # ─── Routes: Analytics Plots ────────────────────────────────────────────────
