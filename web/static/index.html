@@ -2334,9 +2334,10 @@
             }));
           let moved = false;
           const move = (ev) => {
-            moved = true;
             const dx = ev.clientX / canvasZoom - startClientX;
             const dy = ev.clientY / canvasZoom - startClientY;
+            if (!moved && Math.hypot(dx, dy) < 4) return;
+            moved = true;
             dragItems.forEach(item => {
               item.ds.x = Math.max(0, Math.round(item.origX + dx));
               item.ds.y = Math.max(0, Math.round(item.origY + dy));
@@ -2360,8 +2361,8 @@
                   });
                 } catch {}
               }
+              refreshDatasets();
             }
-            refreshDatasets();
           };
           window.addEventListener('mousemove', move);
           window.addEventListener('mouseup', up);
