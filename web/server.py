@@ -8,8 +8,11 @@ import secrets
 import sys
 import threading
 import time
+import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+
+warnings.filterwarnings("ignore", message=".*`probability` parameter was deprecated.*", category=FutureWarning)
 
 import matplotlib
 matplotlib.use("Agg")
@@ -28,6 +31,7 @@ from sklearn.metrics import accuracy_score, auc, confusion_matrix, f1_score, roc
 from sklearn.model_selection import LeaveOneOut, StratifiedKFold, learning_curve, train_test_split
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler, StandardScaler, label_binarize
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
@@ -395,9 +399,9 @@ def get_classifier(clf_name: str):
         "extra trees": ExtraTreesClassifier(n_estimators=100, class_weight="balanced", random_state=42),
         "extratrees": ExtraTreesClassifier(n_estimators=100, class_weight="balanced", random_state=42),
         "et": ExtraTreesClassifier(n_estimators=100, class_weight="balanced", random_state=42),
-        "logistic regression": LogisticRegression(max_iter=1000, random_state=42),
-        "lr": LogisticRegression(max_iter=1000, random_state=42),
-        "svm": SVC(probability=True, random_state=42),
+        "logistic regression": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, random_state=42)),
+        "lr": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, random_state=42)),
+        "svm": make_pipeline(StandardScaler(), SVC(probability=True, random_state=42)),
         "knn": KNeighborsClassifier(n_neighbors=5),
         "decision tree": DecisionTreeClassifier(random_state=42),
         "dt": DecisionTreeClassifier(random_state=42),
@@ -3069,7 +3073,7 @@ def ai_chat(req: ChatReq):
 
     for _ in range(12):
         resp = client.chat.completions.create(
-            model="gpt-4o",
+            model=os.getenv("OPENAI_MODEL", "gpt-6-luna"),
             messages=ws.ai_messages,
             tools=WEB_TOOLS_SCHEMA,
             tool_choice="auto",
