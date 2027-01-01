@@ -3071,12 +3071,21 @@ def ai_chat(req: ChatReq):
 
     ws.ai_messages = _sanitize_ai_messages(ws.ai_messages)
 
+    ai_model = os.getenv("OPENAI_MODEL", "gpt-6-luna")
+    extra_kw: Dict[str, Any] = {}
+    re_eff = os.getenv("OPENAI_REASONING_EFFORT")
+    if re_eff:
+        extra_kw["reasoning_effort"] = re_eff
+    elif not ai_model.startswith(("gpt-4", "gpt-3.5")):
+        extra_kw["reasoning_effort"] = "none"
+
     for _ in range(12):
         resp = client.chat.completions.create(
-            model=os.getenv("OPENAI_MODEL", "gpt-6-luna"),
+            model=ai_model,
             messages=ws.ai_messages,
             tools=WEB_TOOLS_SCHEMA,
             tool_choice="auto",
+            **extra_kw,
         )
         msg = resp.choices[0].message
         ws.ai_messages.append(msg)
