@@ -861,6 +861,7 @@
       <div id="jobOverlayBar" class="job-indet"><div id="jobOverlayFill" class="job-fill"></div></div>
       <div class="job-timer-pill mono"><span id="jobOverlayPct">0%</span><span>·</span><span id="jobOverlayElapsed">00:00</span><span id="jobOverlayEta" style="color:#526775;font-weight:500;"></span></div>
       <div style="font-size:11px;color:var(--muted);line-height:1.4;opacity:0.85;">Running safely in background — no server timeout.</div>
+      <button id="jobCancelBtn" class="danger" style="padding:4px 14px;font-size:12px;margin-top:2px;" onclick="cancelCurrentJob()">Cancel</button>
     </div>
   </div>
 
@@ -1611,6 +1612,23 @@
     function closeCgranEnsembleModal() { document.getElementById('cgranEnsembleModal').classList.remove('open'); }
     const _activeJobKeys = new Set();
     let _jobTimerHandle = null;
+    let _currentJobId = null;
+
+    async function cancelCurrentJob() {
+      const jid = _currentJobId;
+      if (!jid) return;
+      _currentJobId = null;
+      try {
+        await fetch(`/api/jobs/${jid}/cancel`, { method: 'POST', credentials: 'same-origin' });
+      } catch (_) {}
+      setStatus('Computation cancelled.');
+    }
+
+    window.addEventListener('beforeunload', () => {
+      if (_currentJobId && navigator.sendBeacon) {
+        navigator.sendBeacon(`/api/jobs/${_currentJobId}/cancel`, '');
+      }
+    });
 
     const _jobPhases = [
       'Preparing decision system…',
@@ -1684,12 +1702,16 @@
           body: JSON.stringify({ task, payload })
         });
         const jobId = start.job_id;
+        _currentJobId = jobId;
         while (true) {
           await new Promise(res => setTimeout(res, 1100));
           const st = await api(`/api/jobs/${jobId}`);
           if (st.status === 'running') {
             _updateJobOverlayProgress(st.progress_pct, st.progress_msg, st.eta_s, label);
             continue;
+          }
+          if (st.status === 'cancelled') {
+            throw new Error(st.error || 'Cancelled by user.');
           }
           if (st.status === 'error') {
             throw new Error(st.error || 'Background job failed.');
@@ -1698,6 +1720,7 @@
           return st.result;
         }
       } finally {
+        _currentJobId = null;
         _activeJobKeys.delete(key);
         if (_activeJobKeys.size === 0) _hideJobOverlay();
       }

@@ -313,8 +313,13 @@ def _get_or_create_session(sid: str) -> WorkspaceState:
 
 def _delete_session(sid: str) -> None:
     with _sessions_lock:
-        _sessions.pop(sid, None)
+        state = _sessions.pop(sid, None)
         _session_last_seen.pop(sid, None)
+    if state is not None:
+        with _jobs_lock:
+            for j in _jobs.values():
+                if j["owner"] is state and j["status"] == "running":
+                    j["cancel_event"].set()
 
 
 class _SessionWorkspaceProxy:
@@ -333,10 +338,16 @@ ws = _SessionWorkspaceProxy()
 # ─── Session-Isolated Background Jobs (prevents reverse-proxy 504 timeouts) ──
 
 _JOB_TTL = 3600  # keep completed job payloads for 1h
+_JOB_ORPHAN_TIMEOUT = 30.0  # auto-cancel if browser stops polling for 30s
+_MAX_CONCURRENT_JOBS = 2  # protect container CPU/RAM in Coolify
 _jobs_lock = threading.Lock()
 _jobs: Dict[str, Dict[str, Any]] = {}
 _current_job_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("current_job_id", default=None)
 _job_progress_range: contextvars.ContextVar[tuple] = contextvars.ContextVar("job_progress_range", default=(0.0, 100.0))
+
+
+class _JobCancelled(Exception):
+    """Raised cooperatively inside a worker thread when cancelled or orphaned."""
 
 
 def _job_progress(pct: float, message: str) -> None:
@@ -345,12 +356,19 @@ def _job_progress(pct: float, message: str) -> None:
         return
     lo, hi = _job_progress_range.get()
     mapped = lo + (max(0.0, min(100.0, float(pct))) / 100.0) * (hi - lo)
+    now = time.time()
     with _jobs_lock:
         j = _jobs.get(jid)
-        if j and j["status"] == "running":
-            j["progress_pct"] = max(int(j.get("progress_pct", 0)), max(0, min(99, int(round(mapped)))))
-            j["progress_msg"] = message
-            j["updated_at"] = time.time()
+        if not j or j["status"] != "running":
+            raise _JobCancelled("Job no longer active.")
+        if j["cancel_event"].is_set():
+            raise _JobCancelled("Cancelled by user.")
+        if now - j.get("last_poll_at", now) > _JOB_ORPHAN_TIMEOUT:
+            j["cancel_event"].set()
+            raise _JobCancelled("Auto-cancelled: browser stopped polling.")
+        j["progress_pct"] = max(int(j.get("progress_pct", 0)), max(0, min(99, int(round(mapped)))))
+        j["progress_msg"] = message
+        j["updated_at"] = now
 
 
 def _prune_jobs_locked(now: float) -> None:
@@ -386,7 +404,14 @@ def start_job(req: JobStartReq):
         _prune_jobs_locked(now)
         for existing in _jobs.values():
             if existing["owner"] is owner_ws and existing["status"] == "running" and existing.get("dedup_key") == dedup_key:
+                existing["last_poll_at"] = now
                 return {"job_id": existing["job_id"], "status": "running", "task": task, "reused": True}
+        active_global = sum(1 for j in _jobs.values() if j["status"] == "running" and not j["cancel_event"].is_set())
+        if active_global >= _MAX_CONCURRENT_JOBS:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Server is busy ({active_global}/{_MAX_CONCURRENT_JOBS} heavy jobs running). Please wait a moment and try again."
+            )
         job_id = secrets.token_urlsafe(12)
         _jobs[job_id] = {
             "job_id": job_id,
@@ -396,6 +421,8 @@ def start_job(req: JobStartReq):
             "status": "running",
             "started_at": now,
             "updated_at": now,
+            "last_poll_at": now,
+            "cancel_event": threading.Event(),
             "progress_pct": 2,
             "progress_msg": "Initializing task…",
             "result": None,
@@ -415,6 +442,12 @@ def start_job(req: JobStartReq):
                     _jobs[job_id]["progress_pct"] = 100
                     _jobs[job_id]["progress_msg"] = "Complete"
                     _jobs[job_id]["result"] = res
+                    _jobs[job_id]["updated_at"] = time.time()
+        except _JobCancelled as jc:
+            with _jobs_lock:
+                if job_id in _jobs:
+                    _jobs[job_id]["status"] = "cancelled"
+                    _jobs[job_id]["error"] = str(jc)
                     _jobs[job_id]["updated_at"] = time.time()
         except HTTPException as he:
             with _jobs_lock:
@@ -437,6 +470,22 @@ def start_job(req: JobStartReq):
     return {"job_id": job_id, "status": "running", "task": task}
 
 
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str):
+    owner_ws = _current_ws.get()
+    with _jobs_lock:
+        j = _jobs.get(job_id)
+        if not j or j["owner"] is not owner_ws:
+            return {"cancelled": False}
+        if j["status"] == "running":
+            j["cancel_event"].set()
+            j["status"] = "cancelled"
+            j["error"] = "Cancelled by user."
+            j["updated_at"] = time.time()
+            return {"cancelled": True}
+        return {"cancelled": False}
+
+
 @app.get("/api/jobs/{job_id}")
 def get_job_status(job_id: str):
     owner_ws = _current_ws.get()
@@ -444,6 +493,7 @@ def get_job_status(job_id: str):
         j = _jobs.get(job_id)
         if not j or j["owner"] is not owner_ws:
             raise HTTPException(status_code=404, detail="Job not found.")
+        j["last_poll_at"] = time.time()
         elapsed = round(time.time() - j["started_at"], 1)
         pct = int(j.get("progress_pct", 0))
         msg = j.get("progress_msg", "")
@@ -453,8 +503,8 @@ def get_job_status(job_id: str):
         status = j["status"]
         if status == "running":
             return {"job_id": job_id, "task": j["task"], "status": "running", "elapsed_s": elapsed, "progress_pct": pct, "progress_msg": msg, "eta_s": eta_s}
-        if status == "error":
-            return {"job_id": job_id, "task": j["task"], "status": "error", "elapsed_s": elapsed, "error": j["error"]}
+        if status in ("error", "cancelled"):
+            return {"job_id": job_id, "task": j["task"], "status": status, "elapsed_s": elapsed, "error": j["error"]}
         return {"job_id": job_id, "task": j["task"], "status": "done", "elapsed_s": elapsed, "progress_pct": 100, "progress_msg": "Complete", "result": j["result"]}
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
