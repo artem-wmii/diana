@@ -465,6 +465,61 @@
     #progressBarWrap.show { display: block; }
     .prog-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text); margin-bottom: 6px; font-weight: 600; }
     .prog-track { height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    #jobOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 56, 72, 0.34);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20000;
+    }
+    #jobOverlay.open { display: flex; }
+    .job-card {
+      width: min(410px, 90vw);
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(24, 56, 72, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+    }
+    .job-spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid #e2e8f0;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: jobSpin 0.8s linear infinite;
+    }
+    @keyframes jobSpin { to { transform: rotate(360deg); } }
+    .job-indet {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+    .job-indet::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 38%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      border-radius: 99px;
+      animation: jobSlide 1.3s ease-in-out infinite;
+    }
+    @keyframes jobSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(280%); }
+    }
     .prog-fill {
       height: 100%;
       width: 0%;
@@ -734,6 +789,16 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  <div id="jobOverlay" aria-live="polite">
+    <div class="job-card">
+      <div class="job-spinner"></div>
+      <div id="jobOverlayTitle" style="font-weight:700;font-size:15px;color:var(--text);">Computing...</div>
+      <div id="jobOverlayElapsed" class="mono" style="font-size:13px;font-weight:600;color:var(--accent);">0s elapsed</div>
+      <div class="job-indet"></div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.4;">Running safely in background — no server timeout. Duplicate clicks are blocked while this task finishes.</div>
+    </div>
   </div>
 
   <div id="progressBarWrap">
@@ -1481,24 +1546,58 @@
       document.getElementById('cgranEnsembleModal').classList.add('open');
     }
     function closeCgranEnsembleModal() { document.getElementById('cgranEnsembleModal').classList.remove('open'); }
+    const _activeJobKeys = new Set();
+    let _jobTimerHandle = null;
+
+    function _showJobOverlay(label, startMs) {
+      const ov = document.getElementById('jobOverlay');
+      const ttl = document.getElementById('jobOverlayTitle');
+      const elp = document.getElementById('jobOverlayElapsed');
+      if (ttl) ttl.textContent = label;
+      if (elp) elp.textContent = '0s elapsed';
+      if (ov) ov.classList.add('open');
+      if (_jobTimerHandle) clearInterval(_jobTimerHandle);
+      _jobTimerHandle = setInterval(() => {
+        const secs = Math.floor((Date.now() - startMs) / 1000);
+        if (elp) elp.textContent = `${secs}s elapsed`;
+        setStatus(`${label} (${secs}s elapsed)...`);
+      }, 1000);
+    }
+
+    function _hideJobOverlay() {
+      if (_jobTimerHandle) { clearInterval(_jobTimerHandle); _jobTimerHandle = null; }
+      const ov = document.getElementById('jobOverlay');
+      if (ov) ov.classList.remove('open');
+    }
+
     async function runAsyncJob(task, payload, label) {
-      const start = await api('/api/jobs/start', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ task, payload })
-      });
-      const jobId = start.job_id;
-      while (true) {
-        await new Promise(res => setTimeout(res, 1800));
-        const st = await api(`/api/jobs/${jobId}`);
-        if (st.status === 'running') {
-          setStatus(`${label} (${Math.round(st.elapsed_s)}s elapsed)...`);
-          continue;
+      const key = `${task}:${JSON.stringify(payload || {})}`;
+      if (_activeJobKeys.has(key)) {
+        setStatus(`Already running: ${label} — please wait.`);
+        throw new Error(`Task "${label}" is already running.`);
+      }
+      _activeJobKeys.add(key);
+      const startMs = Date.now();
+      _showJobOverlay(label, startMs);
+      try {
+        const start = await api('/api/jobs/start', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ task, payload })
+        });
+        const jobId = start.job_id;
+        while (true) {
+          await new Promise(res => setTimeout(res, 1800));
+          const st = await api(`/api/jobs/${jobId}`);
+          if (st.status === 'running') continue;
+          if (st.status === 'error') {
+            throw new Error(st.error || 'Background job failed.');
+          }
+          return st.result;
         }
-        if (st.status === 'error') {
-          throw new Error(st.error || 'Background job failed.');
-        }
-        return st.result;
+      } finally {
+        _activeJobKeys.delete(key);
+        if (_activeJobKeys.size === 0) _hideJobOverlay();
       }
     }
 

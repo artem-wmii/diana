@@ -363,13 +363,19 @@ def start_job(req: JobStartReq):
         raise HTTPException(status_code=400, detail=f"Unknown background task: '{task}'.")
 
     owner_ws = _current_ws.get()
-    job_id = secrets.token_urlsafe(12)
+    payload = dict(req.payload or {})
+    dedup_key = f"{task}:{json.dumps(payload, sort_keys=True, default=str)}"
     now = time.time()
     with _jobs_lock:
         _prune_jobs_locked(now)
+        for existing in _jobs.values():
+            if existing["owner"] is owner_ws and existing["status"] == "running" and existing.get("dedup_key") == dedup_key:
+                return {"job_id": existing["job_id"], "status": "running", "task": task, "reused": True}
+        job_id = secrets.token_urlsafe(12)
         _jobs[job_id] = {
             "job_id": job_id,
             "task": task,
+            "dedup_key": dedup_key,
             "owner": owner_ws,
             "status": "running",
             "started_at": now,
@@ -379,7 +385,6 @@ def start_job(req: JobStartReq):
         }
 
     fn = dispatch[task]
-    payload = dict(req.payload or {})
 
     def _worker():
         token = _current_ws.set(owner_ws)
