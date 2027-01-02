@@ -410,6 +410,24 @@ def get_classifier(clf_name: str):
         "naive bayes": GaussianNB(),
         "nb": GaussianNB(),
     }
+    eps_aliases = {
+        "eps-811": ("811", 0.15, "EPS-811"),
+        "811": ("811", 0.15, "EPS-811"),
+        "eps-813": ("813", 0.17, "EPS-813"),
+        "813": ("813", 0.17, "EPS-813"),
+        "eps-815": ("815", 0.30, "EPS-815"),
+        "815": ("815", 0.30, "EPS-815"),
+        "eps-904": ("904", 0.15, "EPS-904"),
+        "904": ("904", 0.15, "EPS-904"),
+        "eps-9v-dist": ("9v-dist", 0.40, "EPS-9v-dist"),
+        "9v-dist": ("9v-dist", 0.40, "EPS-9v-dist"),
+        "eps-8v-fisher": ("8v-fisher", 0.10, "EPS-8v-fisher"),
+        "8v-fisher": ("8v-fisher", 0.10, "EPS-8v-fisher"),
+    }
+    if name in eps_aliases:
+        from web.epsilon_classifiers import EpsilonWeightedClassifier
+        var, d_eps, label = eps_aliases[name]
+        return label, EpsilonWeightedClassifier(variant=var, eps=d_eps)
     return name, mapping.get(name, RandomForestClassifier(n_estimators=100, random_state=42))
 
 
@@ -1930,7 +1948,7 @@ def run_benchmark(req: BenchmarkReq):
     entry = ws.datasets[ds_id]
     X, y, _, _ = prepare_xy(entry["df"])
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=req.test_size, random_state=42)
-    clf_names = ["random forest", "extra trees", "logistic regression", "svm", "knn", "decision tree", "gradient boosting", "naive bayes"]
+    clf_names = ["random forest", "extra trees", "logistic regression", "svm", "knn", "decision tree", "gradient boosting", "naive bayes", "eps-811", "eps-813", "eps-815", "eps-904", "eps-9v-dist", "eps-8v-fisher"]
     results = []
     for name in clf_names:
         t0 = time.time()
@@ -2277,7 +2295,7 @@ def run_noise_test(req: RstReq):
     rng = np.random.default_rng(42)
     noisy_sets = [X_te + rng.normal(0, 1, X_te.shape) * stds * lv for lv in levels]
 
-    clf_names = ["random forest", "extra trees", "logistic regression", "svm", "knn", "decision tree", "gradient boosting", "naive bayes"]
+    clf_names = ["random forest", "extra trees", "logistic regression", "svm", "knn", "decision tree", "gradient boosting", "naive bayes", "eps-811", "eps-813", "eps-815", "eps-904", "eps-9v-dist", "eps-8v-fisher"]
     colors = ["#38bdf8", "#22c55e", "#f59e0b", "#c084fc", "#ef4444", "#2dd4bf", "#fb7185"]
 
     fig, ax = plt.subplots(figsize=(7.8, 4.4))

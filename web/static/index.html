@@ -576,6 +576,14 @@
                   <option value="decision tree">Decision Tree</option>
                   <option value="gradient boosting">Gradient Boosting</option>
                   <option value="naive bayes">Naive Bayes</option>
+            <optgroup label="Epsilon Series 8 &amp; 9">
+              <option value="eps-811">EPS-811 (base L1 mean)</option>
+              <option value="eps-813">EPS-813 (symmetric reward/penalty)</option>
+              <option value="eps-815">EPS-815 (ε=0.30, top CV)</option>
+              <option value="eps-904">EPS-904 (sinusoidal |sin|)</option>
+              <option value="eps-9v-dist">EPS-9v-dist (order-invariant sin)</option>
+              <option value="eps-8v-fisher">EPS-8v-fisher (Fisher-weighted)</option>
+            </optgroup>
                 </select>
                 <input id="mlTestSize" type="number" step="0.05" min="0.1" max="0.5" value="0.3" style="width:80px;" title="test_size" />
                 <input id="mlK" type="number" min="2" max="10" value="5" style="width:70px;" title="k folds" />
@@ -885,6 +893,14 @@
             <option value="decision tree">Decision Tree</option>
             <option value="gradient boosting">Gradient Boosting</option>
             <option value="naive bayes">Naive Bayes</option>
+            <optgroup label="Epsilon Series 8 &amp; 9">
+              <option value="eps-811">EPS-811 (base L1 mean)</option>
+              <option value="eps-813">EPS-813 (symmetric reward/penalty)</option>
+              <option value="eps-815">EPS-815 (ε=0.30, top CV)</option>
+              <option value="eps-904">EPS-904 (sinusoidal |sin|)</option>
+              <option value="eps-9v-dist">EPS-9v-dist (order-invariant sin)</option>
+              <option value="eps-8v-fisher">EPS-8v-fisher (Fisher-weighted)</option>
+            </optgroup>
           </select>
         </label>
         <label style="font-size:12px;color:var(--muted);">Folds (k): <strong id="cvKVal">5</strong>
@@ -1043,6 +1059,14 @@
             <option value="decision tree">Decision Tree</option>
             <option value="gradient boosting">Gradient Boosting</option>
             <option value="naive bayes">Naive Bayes</option>
+            <optgroup label="Epsilon Series 8 &amp; 9">
+              <option value="eps-811">EPS-811 (base L1 mean)</option>
+              <option value="eps-813">EPS-813 (symmetric reward/penalty)</option>
+              <option value="eps-815">EPS-815 (ε=0.30, top CV)</option>
+              <option value="eps-904">EPS-904 (sinusoidal |sin|)</option>
+              <option value="eps-9v-dist">EPS-9v-dist (order-invariant sin)</option>
+              <option value="eps-8v-fisher">EPS-8v-fisher (Fisher-weighted)</option>
+            </optgroup>
           </select>
         </label>
         <button class="primary" onclick="submitClassifyPair()">Run Classification</button>
@@ -2801,7 +2825,7 @@
     async function runBenchmark(quiet = false) {
       try {
         const id = requireActive();
-        setStatus('Running benchmark (7 classifiers)...');
+        setStatus('Running benchmark (all classifiers)...');
         const r = await api('/api/ml/benchmark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id, test_size: parseFloat(document.getElementById('mlTestSize').value) }) });
         renderMlResult(r);
         await refreshDatasets();

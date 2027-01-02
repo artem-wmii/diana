@@ -25,7 +25,18 @@ Non-parametric, similarity-based classifier operating directly on granule protot
 - **CSG-B:** Balanced decision-support correction dividing class support by `√count_c` (number of prototypes assigned to class `c`), then renormalizing. Significantly boosts **Balanced Accuracy** on imbalanced datasets (e.g., `I-LISTEN-B`, `HOM-B`, `CD-B`, `STD-B`).
 
 ### Standard scikit-learn Classifiers
-- Random Forest, Logistic Regression, SVM (RBF, probability=True), KNN (`k=5`), Decision Tree, Gradient Boosting, Gaussian Naive Bayes.
+- Random Forest, Extra Trees (balanced), Logistic Regression (StandardScaler pipeline), SVM (RBF, StandardScaler pipeline), KNN (`k=5`), Decision Tree, Gradient Boosting, Gaussian Naive Bayes.
+
+### Epsilon-Weighted Classifiers (Series 8 & 9)
+Dynamic per-attribute normalized distance reward/penalty classifiers with class-mean normalization (preventing majority-class dominance):
+- **EPS-811:** Base normalized L1 distance averaged per class (invariant to `ε`).
+- **EPS-813:** Symmetric reward/penalty (`1+ε` for `δ ≥ ε`, `1/(1+ε)` for `δ < ε`, default `ε=0.17`).
+- **EPS-815:** Asymmetric distance weighting (`δ` for `δ ≥ ε`, `δ/ε` for `δ < ε`, default `ε=0.30`).
+- **EPS-904:** Sinusoidal bounded modulation (`1 + ε + |sin(rad(2i))|`, default `ε=0.15`).
+- **EPS-9v-dist:** Permutation-invariant distance-driven sinusoidal modulation (`1 + ε·sin(πδ)`, default `ε=0.40`).
+- **EPS-8v-fisher:** `EPS-813` weighted per attribute by training-fold Fisher separability ratio (default `ε=0.10`).
+
+All 6 `EPS-*` classifiers are included in **AutoML Report**, **Benchmark**, **Noise Stress Test**, **Classify**, **Train/Test**, **Cross-Validation**, and **LOO**.
 
 ## 3. ERGR Ensemble Aggregation Operators
 Multiple random-order granule reflections (default `50` seeds) combined via:
