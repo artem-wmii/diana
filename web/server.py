@@ -330,6 +330,101 @@ class _SessionWorkspaceProxy:
 
 ws = _SessionWorkspaceProxy()
 
+# ─── Session-Isolated Background Jobs (prevents reverse-proxy 504 timeouts) ──
+
+_JOB_TTL = 3600  # keep completed job payloads for 1h
+_jobs_lock = threading.Lock()
+_jobs: Dict[str, Dict[str, Any]] = {}
+
+
+def _prune_jobs_locked(now: float) -> None:
+    stale = [jid for jid, j in _jobs.items() if j["status"] != "running" and now - j["updated_at"] > _JOB_TTL]
+    for jid in stale:
+        _jobs.pop(jid, None)
+
+
+class JobStartReq(BaseModel):
+    task: str
+    payload: Dict[str, Any] = {}
+
+
+@app.post("/api/jobs/start")
+def start_job(req: JobStartReq):
+    task = (req.task or "").strip()
+    dispatch = {
+        "automl-report": lambda p: automl_report(RstReq(**p)),
+        "compare-all": lambda p: cgran_compare_all(CGranEnsembleReq(**p)),
+        "interactivity-study": lambda p: cgran_interactivity_study(CGranEnsembleReq(**p)),
+        "radius-sweep": lambda p: cgran_radius_sweep(CGranEnsembleReq(**p)),
+        "cgran-ensemble": lambda p: cgran_ensemble(CGranEnsembleReq(**p)),
+        "noise-test": lambda p: run_noise_test(RstReq(**p)),
+    }
+    if task not in dispatch:
+        raise HTTPException(status_code=400, detail=f"Unknown background task: '{task}'.")
+
+    owner_ws = _current_ws.get()
+    job_id = secrets.token_urlsafe(12)
+    now = time.time()
+    with _jobs_lock:
+        _prune_jobs_locked(now)
+        _jobs[job_id] = {
+            "job_id": job_id,
+            "task": task,
+            "owner": owner_ws,
+            "status": "running",
+            "started_at": now,
+            "updated_at": now,
+            "result": None,
+            "error": None,
+        }
+
+    fn = dispatch[task]
+    payload = dict(req.payload or {})
+
+    def _worker():
+        token = _current_ws.set(owner_ws)
+        try:
+            res = fn(payload)
+            with _jobs_lock:
+                if job_id in _jobs:
+                    _jobs[job_id]["status"] = "done"
+                    _jobs[job_id]["result"] = res
+                    _jobs[job_id]["updated_at"] = time.time()
+        except HTTPException as he:
+            with _jobs_lock:
+                if job_id in _jobs:
+                    _jobs[job_id]["status"] = "error"
+                    _jobs[job_id]["error"] = str(he.detail)
+                    _jobs[job_id]["updated_at"] = time.time()
+        except Exception as exc:
+            with _jobs_lock:
+                if job_id in _jobs:
+                    _jobs[job_id]["status"] = "error"
+                    _jobs[job_id]["error"] = str(exc)
+                    _jobs[job_id]["updated_at"] = time.time()
+        finally:
+            _current_ws.reset(token)
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    return {"job_id": job_id, "status": "running", "task": task}
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job_status(job_id: str):
+    owner_ws = _current_ws.get()
+    with _jobs_lock:
+        j = _jobs.get(job_id)
+        if not j or j["owner"] is not owner_ws:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        elapsed = round(time.time() - j["started_at"], 1)
+        status = j["status"]
+        if status == "running":
+            return {"job_id": job_id, "task": j["task"], "status": "running", "elapsed_s": elapsed}
+        if status == "error":
+            return {"job_id": job_id, "task": j["task"], "status": "error", "elapsed_s": elapsed, "error": j["error"]}
+        return {"job_id": job_id, "task": j["task"], "status": "done", "elapsed_s": elapsed, "result": j["result"]}
+
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
 def _ensure_named_columns(df: pd.DataFrame) -> pd.DataFrame:

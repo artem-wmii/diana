@@ -1481,6 +1481,27 @@
       document.getElementById('cgranEnsembleModal').classList.add('open');
     }
     function closeCgranEnsembleModal() { document.getElementById('cgranEnsembleModal').classList.remove('open'); }
+    async function runAsyncJob(task, payload, label) {
+      const start = await api('/api/jobs/start', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ task, payload })
+      });
+      const jobId = start.job_id;
+      while (true) {
+        await new Promise(res => setTimeout(res, 1800));
+        const st = await api(`/api/jobs/${jobId}`);
+        if (st.status === 'running') {
+          setStatus(`${label} (${Math.round(st.elapsed_s)}s elapsed)...`);
+          continue;
+        }
+        if (st.status === 'error') {
+          throw new Error(st.error || 'Background job failed.');
+        }
+        return st.result;
+      }
+    }
+
     async function submitCgranEnsembleModal() {
       const mode = document.getElementById('cgranEnsModeSelect').value;
       const n_seeds = parseInt(document.getElementById('cgranEnsSeedsRange').value);
@@ -1489,10 +1510,7 @@
       closeCgranEnsembleModal();
       try {
         setStatus(`Running ERGR-${mode} [${csg_variant}] (${n_seeds} seeds)...`);
-        const r = await api('/api/cgran/ensemble', {
-          method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ train_dataset_id: cgranEnsTargetId, mode, n_seeds, memory, csg_variant })
-        });
+        const r = await runAsyncJob('cgran-ensemble', { train_dataset_id: cgranEnsTargetId, mode, n_seeds, memory, csg_variant }, `Running ERGR-${mode} [${csg_variant}]`);
         renderMlResult(r);
         await refreshDatasets();
         setStatus(`ERGR-${mode} done: best ${r.best_rule} (${fmtPct(r.accuracy)}) — double-click icon to inspect ensemble`);
@@ -1516,11 +1534,9 @@
       try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
       try {
         setStatus('Running Interactivity Study (HOM, CD, STD vs +NOV / +GUARD)...');
-        const r = await api('/api/cgran/interactivity-study', {
-          method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ train_dataset_id: id, n_seeds: 5, memory: true })
-        });
+        const r = await runAsyncJob('interactivity-study', { train_dataset_id: id, n_seeds: 5, memory: true }, 'Running Interactivity Study');
         openResultModal(`🔬 Interactivity Study (HOM / CD / STD) — ${r.dataset}`, _renderInteractivityStudyHtml(r));
+        await refreshDatasets();
         setStatus('Interactivity Study complete.');
       } catch (e) { setStatus('Error: ' + e.message); }
     }
@@ -1551,11 +1567,9 @@
       try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
       try {
         setStatus('Running radius & method sweep (Balanced Accuracy, Reduction, Combined)...');
-        const r = await api('/api/cgran/radius-sweep', {
-          method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ train_dataset_id: id, memory: true })
-        });
+        const r = await runAsyncJob('radius-sweep', { train_dataset_id: id, memory: true }, 'Running Radius & Method Sweep');
         openResultModal(`📈 Radius & Method Sweep — ${r.dataset}`, _renderRadiusSweepHtml(r));
+        await refreshDatasets();
         setStatus(`Sweep done: best combined ${r.best_combined.mode} (r=${r.best_combined.radius}, score=${r.best_combined.combined})`);
       } catch (e) { setStatus('Error: ' + e.message); }
     }
@@ -1587,10 +1601,7 @@
       try { id = dsId || requireActive(); } catch (e) { setStatus('Error: ' + e.message); return; }
       try {
         setStatus('Comparing granulation methods...');
-        const r = await api('/api/cgran/compare-all', {
-          method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ train_dataset_id: id, n_seeds: 50, radius: 0.7, memory: true })
-        });
+        const r = await runAsyncJob('compare-all', { train_dataset_id: id, n_seeds: 50, radius: 0.7, memory: true }, 'Comparing granulation methods');
         await refreshDatasets();
         setStatus(`Compare done: best ${r.best_mode} (${fmtPct(r.best_accuracy)}) — double-click icon to view charts`);
       } catch (e) { setStatus('Error: ' + e.message); }
@@ -3115,7 +3126,7 @@
       try {
         const id = requireActive();
         setStatus('Generating AutoML Report...');
-        const r = await api('/api/ml/automl-report', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        const r = await runAsyncJob('automl-report', { dataset_id: id }, 'Generating AutoML Report');
         const best = r.benchmark[0];
         openResultModal(`🤖✨ AutoML Report: ${r.dataset}`, _renderAutomlReportHtml(r));
         await refreshDatasets();
@@ -3153,7 +3164,7 @@
       try {
         const id = requireActive();
         setStatus('Running Noise Stress Test (all classifiers)...');
-        const r = await api('/api/ml/noise-test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ dataset_id: id }) });
+        const r = await runAsyncJob('noise-test', { dataset_id: id }, 'Running Noise Stress Test');
         openResultModal(`⚡ Noise Stress Test: ${r.dataset}`, _renderNoiseTestHtml(r));
         await refreshDatasets();
         setStatus(`Most robust classifier: ${r.most_robust} (avg noisy acc ${fmtPct(r.ranking[0].noisy_avg_accuracy)})`);
