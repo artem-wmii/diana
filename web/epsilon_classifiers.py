@@ -37,6 +37,8 @@ class EpsilonWeightedClassifier(BaseEstimator, ClassifierMixin):
         self.chunk_size = chunk_size
 
     def _effective_eps(self) -> float:
+        if getattr(self, "auto_eps_", None) is not None:
+            return max(float(self.auto_eps_), 1e-6)
         e = DEFAULT_EPS.get(self.variant, 0.15) if self.eps is None else float(self.eps)
         return max(e, 1e-6)
 
@@ -59,15 +61,38 @@ class EpsilonWeightedClassifier(BaseEstimator, ClassifierMixin):
             gm = self.X_tr_.mean(axis=0)
             sb = np.zeros(self.n_features_in_, dtype=np.float64)
             sw = np.full(self.n_features_in_, 1e-6, dtype=np.float64)
+            centroids = []
             for m in self.class_masks_:
                 Xc = self.X_tr_[m]
                 if len(Xc) > 0:
-                    sb += len(Xc) * (Xc.mean(axis=0) - gm) ** 2
+                    cm = Xc.mean(axis=0)
+                    centroids.append(cm)
+                    sb += len(Xc) * (cm - gm) ** 2
                     sw += len(Xc) * Xc.var(axis=0)
+                else:
+                    centroids.append(gm)
             fw = sb / sw
             self.fisher_w_ = fw / (fw.mean() + 1e-9)
+            # Fisher midpoint auto-epsilon: O(n*d), strictly from training fold
+            if self.eps is None:
+                c_arr = np.asarray(centroids, dtype=np.float64)
+                w_norm = self.fisher_w_ / (self.fisher_w_.sum() + 1e-9)
+                d_in, d_out = [], []
+                for i in range(len(self.X_tr_)):
+                    ci = int(self.y_idx_[i])
+                    d_in.append(float(np.sum(np.abs(self.X_tr_[i] - c_arr[ci]) * w_norm)))
+                    others = [float(np.sum(np.abs(self.X_tr_[i] - c_arr[k]) * w_norm)) for k in range(len(c_arr)) if k != ci]
+                    if others:
+                        d_out.append(min(others))
+                if d_in and d_out:
+                    self.auto_eps_ = float(np.clip(0.5 * (np.median(d_in) + np.median(d_out)), 0.02, 0.60))
+                else:
+                    self.auto_eps_ = DEFAULT_EPS.get(self.variant, 0.15)
+            else:
+                self.auto_eps_ = None
         else:
             self.fisher_w_ = None
+            self.auto_eps_ = None
 
         if self.variant == "904":
             eps = self._effective_eps()

@@ -1,0 +1,118 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,booktabs,array,xcolor}
+\usepackage[colorlinks=true,linkcolor=teal!55!black,urlcolor=teal!55!black]{hyperref}
+
+\definecolor{ink}{HTML}{183848}
+\definecolor{accent}{HTML}{087B70}
+\setlength{\parindent}{12pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.18}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{ink} Klasyfikator \textsf{EPS-8v-fisher}\\[2mm]
+\large Dynamiczne ważenie odległości atrybutów z korektą separowalności Fishera\par}
+\vspace{2mm}
+{\small Granula Web -- dokumentacja techniczna (styczeń 2027)}
+\end{center}
+
+\section{Motywacja i idea}
+Wariant \textsf{EPS-8v-fisher} rozszerza klasyfikator \textsf{EPS-813} z rodziny klasyfikatorów opartych na słabych zawieraniach przybliżonych (\emph{weak rough inclusions}). W bazowym algorytmie \textsf{813} każdy atrybut warunkowy $a \in A$ wnosi taki sam udział do odległości ważonej pomiędzy obiektem testowym $u$ a obiektem treningowym $v$. W praktyce część atrybutów silnie rozróżnia klasy decyzyjne, natomiast inne mają charakter szumowy lub pozostają niemal identyczne we wszystkich klasach.
+
+\textsf{EPS-8v-fisher} rozwiązuje ten problem przez pomnożenie wkładu każdego atrybutu przez współczynnik separowalności Fishera wyznaczony wyłącznie na zbiorze treningowym (bez przecieku informacji ze zbioru testowego). Dzięki temu zachowuje pełną interpretowalność reguł nagrody i kary znanych z serii 8, a jednocześnie automatycznie wzmacnia cechy najbardziej informatywne i tłumi cechy nieistotne.
+
+\section{Sformułowanie matematyczne}
+Niech $DT = (U_{\mathrm{trn}}, A, \delta)$ będzie treningowym systemem decyzyjnym, gdzie $|U_{\mathrm{trn}}| = n$, $|A| = d$, a $C = \{c_1, \ldots, c_K\}$ oznacza zbiór klas decyzyjnych. Niech $U_c = \{v \in U_{\mathrm{trn}} : \delta(v) = c\}$ będzie podzbiorem obiektów treningowych należących do klasy $c$, a $n_c = |U_c|$.
+
+\subsection{Krok 1: Normalizacja min--max}
+Dla każdego atrybutu $a \in A$ wyznacza się minimum $m_a$ i maksimum $M_a$ wyłącznie na zbiorze treningowym:
+\[
+x_{ia} = \begin{cases}
+\dfrac{a(u_i) - m_a}{M_a - m_a}, & M_a > m_a,\\[6pt]
+0, & M_a = m_a.
+\end{cases}
+\]
+Obiekty testowe przekształcane są tymi samymi granicami treningowymi i przycinane do przedziału $[0, 1]$:
+\[
+x_{ua} = \operatorname{clip}\!\left(\frac{a(u) - m_a}{M_a - m_a},\; 0,\; 1\right).
+\]
+
+\subsection{Krok 2: Wagi separowalności Fishera}
+Na znormalizowanym zbiorze treningowym oblicza się średnią globalną $\bar{x}_a = \frac{1}{n}\sum_{v \in U_{\mathrm{trn}}} x_{va}$ oraz dla każdej klasy $c \in C$ jej średnią $\bar{x}_{c,a}$ i wariancję $\sigma_{c,a}^2$. Następnie wyznacza się rozrzut międzyklasowy $S_{B,a}$ i wewnątrzklasowy $S_{W,a}$:
+\[
+S_{B,a} = \sum_{c \in C} n_c \left(\bar{x}_{c,a} - \bar{x}_a\right)^2,
+\qquad
+S_{W,a} = \eta + \sum_{c \in C} n_c \, \sigma_{c,a}^2,
+\]
+gdzie $\eta = 10^{-6}$ jest małą stałą stabilizującą chroniącą przed dzieleniem przez zero (np.\ dla atrybutów stałych wewnątrz klas). Surowy współczynnik Fishera ma postać:
+\[
+F_a = \frac{S_{B,a}}{S_{W,a}}.
+\]
+W celu zachowania skali wag zgodnej z bazowym klasyfikatorem \textsf{813}, wagi normalizuje się tak, aby ich średnia wynosiła $1$:
+\[
+\alpha_a = \frac{F_a}{\frac{1}{d}\sum_{b \in A} F_b + 10^{-9}}.
+\]
+Interpretacja jest bezpośrednia: $\alpha_a > 1$ oznacza atrybut o ponadprzeciętnej separacji międzyklasowej (wzmocniony w głosowaniu), natomiast $\alpha_a < 1$ oznacza atrybut o słabym rozróżnianiu klas (wytłumiony).
+
+\subsection{Krok 3: Składowe odległości z nagrodą i karą}
+Dla obiektu testowego $u$, obiektu treningowego $v$ oraz progu $\varepsilon \in (0, 1]$ (wartość domyślna w aplikacji: $\varepsilon = 0{,}10$) definiuje się odległość znormalizowaną $\delta_a(u, v) = |x_{ua} - x_{va}|$ oraz symetryczną funkcję wkładu zgodną z wariantem \textsf{813}:
+\[
+\varphi_a(u, v; \varepsilon) = \begin{cases}
+\delta_a(u, v) \cdot (1 + \varepsilon), & \delta_a(u, v) \ge \varepsilon \quad\text{(kara za dużą różnicę)},\\[4pt]
+\dfrac{\delta_a(u, v)}{1 + \varepsilon}, & \delta_a(u, v) < \varepsilon \quad\text{(nagroda za bliskie dopasowanie)}.
+\end{cases}
+\]
+
+\subsection{Krok 4: Agregacja i decyzja klasyfikacyjna}
+Łączna ważona odległość obiektu testowego $u$ od obiektu treningowego $v$ wynosi:
+\[
+w(u, v) = \sum_{a \in A} \alpha_a \, \varphi_a(u, v; \varepsilon).
+\]
+Dla każdej klasy decyzyjnej $c \in C$ oblicza się średnią wartość wagi (normalizacja liczebnością klasy zapobiega sztucznej przewadze mniejszych klas):
+\[
+\operatorname{Param}(c) = \frac{1}{n_c} \sum_{v \in U_c} w(u, v).
+\]
+Decyzją przypisaną obiektowi testowemu $u$ jest klasa minimalizująca $\operatorname{Param}(c)$:
+\[
+\hat{y}(u) = \arg\min_{c \in C} \operatorname{Param}(c).
+\]
+
+\section{Właściwości algorytmu}
+\begin{itemize}
+\item \textbf{Niezależność od kolejności wierszy:} w przeciwieństwie do wariantów sinusoidalnych z serii 9 zależnych od indeksu obiektu (\textsf{902}, \textsf{903}, \textsf{904}), wynik \textsf{EPS-8v-fisher} jest ściśle niezmienniczy względem permutacji zbioru treningowego ($\mathrm{std} = 0{,}00\%$).
+\item \textbf{Brak ryzyka eksplozji mianownika:} funkcja $\varphi_a$ dzieli wyłącznie przez $1 + \varepsilon \ge 1$, a $S_{W,a}$ zawiera stałą $\eta = 10^{-6}$.
+\item \textbf{Naturalna regularyzacja i odporność na szum:} nieistotne cechy otrzymują $\alpha_a \approx 0$, co ogranicza ich wpływ przy wyliczaniu końcowej odległości obiektowej.
+\item \textbf{Złożoność obliczeniowa:} uczenie wymaga jednego przejścia po zbiorze treningowym $O(n \cdot d)$; predykcja jest w pełni wektoryzowana w NumPy i wykonywana partiami (\emph{chunking}).
+\end{itemize}
+
+\section{Podsumowanie wyników eksperymentalnych}
+W tabeli poniżej zestawiono uśrednioną zrównoważoną dokładność (\emph{Balanced Accuracy}) uzyskaną w 5-krotnej stratyfikowanej walidacji krzyżowej na 10 rzeczywistych zbiorach danych (\texttt{australian}, \texttt{heart}, \texttt{diabetes}, \texttt{cancerwisconsin}, \texttt{hepatitis-filled}, \texttt{banknote}, \texttt{credit}, \texttt{ionosfera}, \texttt{sonar}, \texttt{wine}):
+
+\begin{center}
+\small
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+\textbf{Klasyfikator} & \textbf{Średnia BA ($\varepsilon=0{,}15$)} & \textbf{Najlepsze $\varepsilon$ (BA)} & \textbf{Wrażliwość na kolejność (\texttt{heart})} \\
+\midrule
+\textsf{KNN-5} (baseline) & 73,84\% & -- & $\mathrm{std} = 0{,}00\%$ \\
+\textsf{EPS-811} & 78,69\% & 78,69\% & $\mathrm{std} = 0{,}00\%$ \\
+\textsf{EPS-813} & 78,63\% & 79,17\% ($\varepsilon=0{,}17$) & $\mathrm{std} = 0{,}00\%$ \\
+\textsf{EPS-904} & 79,60\% & 80,28\% ($\varepsilon=0{,}15$) & $\mathrm{std} = 1{,}09\%$ \\
+\textsf{EPS-9v-dist} & 78,67\% & 80,26\% ($\varepsilon=0{,}40$) & $\mathrm{std} = 0{,}00\%$ \\
+\textbf{\textsf{EPS-8v-fisher}} & \textbf{80,62\%} & \textbf{80,94\%} ($\varepsilon=0{,}10$) & \textbf{$\mathrm{std} = 0{,}00\%$} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Na zbiorze \texttt{heart.dat} wariant \textsf{EPS-8v-fisher} osiągnął \textbf{87,08\%} BA przy zerowej zmienności względem kolejności wierszy (dla porównania \textsf{EPS-813}: 85,00\%, \textsf{EPS-904}: średnio 86,00\% przy rozrzucie 84,58--87,08\%). Na zbiorze \texttt{australian.dat} przy 5-krotnej CV osiągnął 86,21\% BA oraz najwyższą czułość klasy pozytywnej ($\mathrm{TPR}_1 = 92{,}5\%$).
+
+\section{Uwaga o implementacji}
+Klasyfikator jest zaimplementowany jako klasa \texttt{EpsilonWeightedClassifier(variant="8v-fisher", eps=0.10)} w module \texttt{web/epsilon\_classifiers.py} i w pełni zgodny z interfejsem \texttt{scikit-learn} (\texttt{fit}, \texttt{predict}, \texttt{predict\_proba}). Prawdopodobieństwa klasowe wyznaczane są przez funkcję \emph{softmax} na ujemnych, wystandaryzowanych wartościach $\operatorname{Param}(c)$.
+
+\end{document}

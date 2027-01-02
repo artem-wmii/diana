@@ -34,7 +34,7 @@ Dynamic per-attribute normalized distance reward/penalty classifiers with class-
 - **EPS-815:** Asymmetric distance weighting (`δ` for `δ ≥ ε`, `δ/ε` for `δ < ε`, default `ε=0.30`).
 - **EPS-904:** Sinusoidal bounded modulation (`1 + ε + |sin(rad(2i))|`, default `ε=0.15`).
 - **EPS-9v-dist:** Permutation-invariant distance-driven sinusoidal modulation (`1 + ε·sin(πδ)`, default `ε=0.40`).
-- **EPS-8v-fisher:** `EPS-813` weighted per attribute by training-fold Fisher separability ratio (default `ε=0.10`).
+- **EPS-8v-fisher:** `EPS-813` weighted per attribute by training-fold Fisher separability ratio with automatic `O(n·d)` Fisher midpoint `ε` estimation (`auto_eps_`).
 
 All 6 `EPS-*` classifiers are included in **AutoML Report**, **Benchmark**, **Noise Stress Test**, **Classify**, **Train/Test**, **Cross-Validation**, and **LOO**.
 

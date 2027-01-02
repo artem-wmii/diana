@@ -421,8 +421,8 @@ def get_classifier(clf_name: str):
         "904": ("904", 0.15, "EPS-904"),
         "eps-9v-dist": ("9v-dist", 0.40, "EPS-9v-dist"),
         "9v-dist": ("9v-dist", 0.40, "EPS-9v-dist"),
-        "eps-8v-fisher": ("8v-fisher", 0.10, "EPS-8v-fisher"),
-        "8v-fisher": ("8v-fisher", 0.10, "EPS-8v-fisher"),
+        "eps-8v-fisher": ("8v-fisher", None, "EPS-8v-fisher"),
+        "8v-fisher": ("8v-fisher", None, "EPS-8v-fisher"),
     }
     if name in eps_aliases:
         from web.epsilon_classifiers import EpsilonWeightedClassifier

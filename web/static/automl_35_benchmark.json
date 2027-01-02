@@ -1,0 +1,142 @@
+{
+  "n_datasets": 35,
+  "max_rows": 320,
+  "ranking": [
+    {
+      "classifier": "extra trees",
+      "mean_balanced_acc": 0.7664,
+      "mean_accuracy": 0.8731,
+      "mean_macro_f1": 0.7752,
+      "mean_time_ms": 86.2,
+      "wins": 12
+    },
+    {
+      "classifier": "random forest",
+      "mean_balanced_acc": 0.7654,
+      "mean_accuracy": 0.8646,
+      "mean_macro_f1": 0.7719,
+      "mean_time_ms": 112.9,
+      "wins": 5
+    },
+    {
+      "classifier": "gradient boosting",
+      "mean_balanced_acc": 0.7471,
+      "mean_accuracy": 0.8412,
+      "mean_macro_f1": 0.7452,
+      "mean_time_ms": 1981.4,
+      "wins": 6
+    },
+    {
+      "classifier": "naive bayes",
+      "mean_balanced_acc": 0.7233,
+      "mean_accuracy": 0.7537,
+      "mean_macro_f1": 0.6877,
+      "mean_time_ms": 1.3,
+      "wins": 3
+    },
+    {
+      "classifier": "logistic regression",
+      "mean_balanced_acc": 0.7094,
+      "mean_accuracy": 0.8123,
+      "mean_macro_f1": 0.7043,
+      "mean_time_ms": 27.0,
+      "wins": 5
+    },
+    {
+      "classifier": "CSG-B",
+      "mean_balanced_acc": 0.7088,
+      "mean_accuracy": 0.7827,
+      "mean_macro_f1": 0.6788,
+      "mean_time_ms": 14.2,
+      "wins": 3
+    },
+    {
+      "classifier": "decision tree",
+      "mean_balanced_acc": 0.7055,
+      "mean_accuracy": 0.7962,
+      "mean_macro_f1": 0.7008,
+      "mean_time_ms": 4.6,
+      "wins": 5
+    },
+    {
+      "classifier": "eps-815",
+      "mean_balanced_acc": 0.6879,
+      "mean_accuracy": 0.6736,
+      "mean_macro_f1": 0.6086,
+      "mean_time_ms": 19.0,
+      "wins": 3
+    },
+    {
+      "classifier": "eps-8v-fisher",
+      "mean_balanced_acc": 0.6864,
+      "mean_accuracy": 0.7122,
+      "mean_macro_f1": 0.6277,
+      "mean_time_ms": 26.4,
+      "wins": 1
+    },
+    {
+      "classifier": "svm",
+      "mean_balanced_acc": 0.6581,
+      "mean_accuracy": 0.8138,
+      "mean_macro_f1": 0.6584,
+      "mean_time_ms": 16.1,
+      "wins": 5
+    },
+    {
+      "classifier": "eps-811",
+      "mean_balanced_acc": 0.6519,
+      "mean_accuracy": 0.6417,
+      "mean_macro_f1": 0.5637,
+      "mean_time_ms": 11.0,
+      "wins": 1
+    },
+    {
+      "classifier": "eps-813",
+      "mean_balanced_acc": 0.6515,
+      "mean_accuracy": 0.6411,
+      "mean_macro_f1": 0.5631,
+      "mean_time_ms": 24.3,
+      "wins": 2
+    },
+    {
+      "classifier": "eps-904",
+      "mean_balanced_acc": 0.6487,
+      "mean_accuracy": 0.6456,
+      "mean_macro_f1": 0.5638,
+      "mean_time_ms": 23.6,
+      "wins": 0
+    },
+    {
+      "classifier": "CSG",
+      "mean_balanced_acc": 0.6437,
+      "mean_accuracy": 0.7937,
+      "mean_macro_f1": 0.6417,
+      "mean_time_ms": 14.6,
+      "wins": 2
+    },
+    {
+      "classifier": "knn",
+      "mean_balanced_acc": 0.6352,
+      "mean_accuracy": 0.7743,
+      "mean_macro_f1": 0.6359,
+      "mean_time_ms": 7.4,
+      "wins": 2
+    },
+    {
+      "classifier": "eps-9v-dist",
+      "mean_balanced_acc": 0.6318,
+      "mean_accuracy": 0.6221,
+      "mean_macro_f1": 0.5463,
+      "mean_time_ms": 47.3,
+      "wins": 2
+    },
+    {
+      "classifier": "CSG-EPS",
+      "mean_balanced_acc": 0.6292,
+      "mean_accuracy": 0.7835,
+      "mean_macro_f1": 0.6314,
+      "mean_time_ms": 6.3,
+      "wins": 1
+    }
+  ]
+}
