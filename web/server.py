@@ -335,6 +335,22 @@ ws = _SessionWorkspaceProxy()
 _JOB_TTL = 3600  # keep completed job payloads for 1h
 _jobs_lock = threading.Lock()
 _jobs: Dict[str, Dict[str, Any]] = {}
+_current_job_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("current_job_id", default=None)
+_job_progress_range: contextvars.ContextVar[tuple] = contextvars.ContextVar("job_progress_range", default=(0.0, 100.0))
+
+
+def _job_progress(pct: float, message: str) -> None:
+    jid = _current_job_id.get()
+    if not jid:
+        return
+    lo, hi = _job_progress_range.get()
+    mapped = lo + (max(0.0, min(100.0, float(pct))) / 100.0) * (hi - lo)
+    with _jobs_lock:
+        j = _jobs.get(jid)
+        if j and j["status"] == "running":
+            j["progress_pct"] = max(int(j.get("progress_pct", 0)), max(0, min(99, int(round(mapped)))))
+            j["progress_msg"] = message
+            j["updated_at"] = time.time()
 
 
 def _prune_jobs_locked(now: float) -> None:
@@ -380,6 +396,8 @@ def start_job(req: JobStartReq):
             "status": "running",
             "started_at": now,
             "updated_at": now,
+            "progress_pct": 2,
+            "progress_msg": "Initializing task…",
             "result": None,
             "error": None,
         }
@@ -388,11 +406,14 @@ def start_job(req: JobStartReq):
 
     def _worker():
         token = _current_ws.set(owner_ws)
+        jtoken = _current_job_id.set(job_id)
         try:
             res = fn(payload)
             with _jobs_lock:
                 if job_id in _jobs:
                     _jobs[job_id]["status"] = "done"
+                    _jobs[job_id]["progress_pct"] = 100
+                    _jobs[job_id]["progress_msg"] = "Complete"
                     _jobs[job_id]["result"] = res
                     _jobs[job_id]["updated_at"] = time.time()
         except HTTPException as he:
@@ -408,6 +429,7 @@ def start_job(req: JobStartReq):
                     _jobs[job_id]["error"] = str(exc)
                     _jobs[job_id]["updated_at"] = time.time()
         finally:
+            _current_job_id.reset(jtoken)
             _current_ws.reset(token)
 
     t = threading.Thread(target=_worker, daemon=True)
@@ -423,12 +445,17 @@ def get_job_status(job_id: str):
         if not j or j["owner"] is not owner_ws:
             raise HTTPException(status_code=404, detail="Job not found.")
         elapsed = round(time.time() - j["started_at"], 1)
+        pct = int(j.get("progress_pct", 0))
+        msg = j.get("progress_msg", "")
+        eta_s = None
+        if j["status"] == "running" and pct >= 6 and elapsed >= 1.0:
+            eta_s = max(1, int(round(elapsed * (100.0 - pct) / pct)))
         status = j["status"]
         if status == "running":
-            return {"job_id": job_id, "task": j["task"], "status": "running", "elapsed_s": elapsed}
+            return {"job_id": job_id, "task": j["task"], "status": "running", "elapsed_s": elapsed, "progress_pct": pct, "progress_msg": msg, "eta_s": eta_s}
         if status == "error":
             return {"job_id": job_id, "task": j["task"], "status": "error", "elapsed_s": elapsed, "error": j["error"]}
-        return {"job_id": job_id, "task": j["task"], "status": "done", "elapsed_s": elapsed, "result": j["result"]}
+        return {"job_id": job_id, "task": j["task"], "status": "done", "elapsed_s": elapsed, "progress_pct": 100, "progress_msg": "Complete", "result": j["result"]}
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1382,7 +1409,8 @@ def cgran_compare_all(req: CGranEnsembleReq):
     rows = []
     iter_curves = {}
     prob_streams = {}
-    for m in modes:
+    for mi, m in enumerate(modes):
+        _job_progress(5 + 75 * mi / len(modes), f"Evaluating {m} ({mi + 1}/{len(modes)}, {n_seeds} seeds)…")
         r_val = req.radius if m in ("STD", "CD") else None
         if m in ("I-ADAPT", "I-CM", "I-LISTEN") and cgran_inter is not None:
             ienv = cgran_inter.Interactive(X_tr_sc, y_tr, int(len(le.classes_)))
@@ -1814,9 +1842,13 @@ def cgran_radius_sweep(req: CGranEnsembleReq):
     # Compare ONLY comparable fixed-radius methods (STD vs CD) across radii.
     # Adaptive homogeneous-derived methods (HOM, I-NOV, I-REL, I-GUARD) are
     # compared fairly as ensembles in 'Compare ALL 6 Granulations'.
+    total_steps = len(fixed_modes) * len(radii)
+    step_i = 0
     for m in fixed_modes:
         b_accs, reds, combs = [], [], []
         for r_val in radii:
+            step_i += 1
+            _job_progress(5 + 85 * step_i / total_steps, f"Sweeping {m} at r={r_val:.2f} ({step_i}/{total_steps})…")
             refl = env.reflect(m, seed=42, r=r_val)
             preds = cgran.predict(X_te_sc, refl, k, memory=req.memory).argmax(1)
             ba = round(float(balanced_accuracy_score(y_te, preds)), 4)
@@ -2403,6 +2435,7 @@ def run_noise_test(req: RstReq):
     ranking = []
     all_accs = []
     for idx, name in enumerate(clf_names):
+        _job_progress(5 + 80 * idx / max(1, len(clf_names)), f"Noise stress test: {name} ({idx + 1}/{len(clf_names)})…")
         _, clf = get_classifier(name)
         clf.fit(X_tr, y_tr)
         accs = [round(float(accuracy_score(y_te, clf.predict(Xn))), 4) for Xn in noisy_sets]
@@ -2487,7 +2520,9 @@ def automl_report(req: RstReq):
     ds_id, note = ws.resolve_id(req.dataset_id)
     entry = ws.datasets[ds_id]
     df = entry["df"]
+    _job_progress(6, "AutoML: running classifier benchmark…")
     bm = run_benchmark(BenchmarkReq(dataset_id=ds_id, test_size=0.3))
+    _job_progress(42, "AutoML: building confusion matrix & feature importances…")
     X, y, le, cols = prepare_xy(df)
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=42)
 
@@ -2548,8 +2583,14 @@ def automl_report(req: RstReq):
     ax3.set_title(f"Top Feature Importances — {entry['name']}")
     feat_png = fig_to_base64(fig3)
 
-    # 4. Noise Stress Test across all classifiers
-    noise_res = run_noise_test(RstReq(dataset_id=ds_id))
+    # 4. Noise Stress Test across all classifiers (mapped strictly to 58..94%)
+    _job_progress(58, "AutoML: running Noise Stress Test across all classifiers…")
+    rtok = _job_progress_range.set((58.0, 94.0))
+    try:
+        noise_res = run_noise_test(RstReq(dataset_id=ds_id))
+    finally:
+        _job_progress_range.reset(rtok)
+    _job_progress(95, "AutoML: compiling final report & recommendations…")
 
     vc = df.iloc[:, -1].astype(str).value_counts().to_dict()
     ratio = round(max(vc.values()) / max(1, min(vc.values())), 2) if len(vc) > 1 else 1.0

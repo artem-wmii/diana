@@ -468,57 +468,114 @@
     #jobOverlay {
       position: fixed;
       inset: 0;
-      background: rgba(24, 56, 72, 0.34);
-      backdrop-filter: blur(3px);
+      background: rgba(24, 56, 72, 0.28);
+      backdrop-filter: blur(5px);
       display: none;
       align-items: center;
       justify-content: center;
       z-index: 20000;
+      opacity: 0;
+      transition: opacity 0.2s ease;
     }
-    #jobOverlay.open { display: flex; }
+    #jobOverlay.open { display: flex; opacity: 1; }
     .job-card {
-      width: min(410px, 90vw);
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-top: 4px solid var(--accent);
-      border-radius: 12px;
-      padding: 22px 24px;
-      box-shadow: 0 20px 50px rgba(24, 56, 72, 0.22);
+      width: min(430px, 90vw);
+      background: linear-gradient(180deg, #ffffff 0%, #f6fbfa 100%);
+      border: 1px solid #c9dcd8;
+      border-radius: 16px;
+      padding: 26px 28px 22px;
+      box-shadow: 0 24px 60px rgba(24, 56, 72, 0.20), 0 2px 8px rgba(8, 123, 112, 0.08);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       text-align: center;
     }
-    .job-spinner {
-      width: 34px;
-      height: 34px;
-      border: 3px solid #e2e8f0;
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: jobSpin 0.8s linear infinite;
+    .granule-loader {
+      width: 66px;
+      height: 66px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    @keyframes jobSpin { to { transform: rotate(360deg); } }
+    .granule-loader .g-ring {
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(8, 123, 112, 0.35);
+      animation: gSpinSlow 9s linear infinite;
+    }
+    .granule-loader .g-core {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2bb5a8, #087b70);
+      box-shadow: 0 0 0 6px rgba(8, 123, 112, 0.12);
+      animation: gPulse 1.8s ease-in-out infinite;
+    }
+    .granule-loader .g-orbit {
+      position: absolute;
+      inset: 0;
+      animation: gSpinSlow 2.8s cubic-bezier(.55,.15,.45,.85) infinite;
+    }
+    .granule-loader .g-orbit.o2 { animation-duration: 3.9s; animation-direction: reverse; }
+    .granule-loader .g-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: #183848;
+      box-shadow: 0 1px 4px rgba(24, 56, 72, 0.3);
+    }
+    .granule-loader .g-dot.d1 { width: 10px; height: 10px; top: 3px; left: 28px; background: #087b70; }
+    .granule-loader .g-dot.d2 { width: 8px; height: 8px; bottom: 5px; left: 29px; background: #183848; }
+    .granule-loader .g-dot.d3 { width: 7px; height: 7px; top: 29px; right: 2px; background: #3da89d; }
+    .granule-loader .g-dot.d4 { width: 6px; height: 6px; top: 29px; left: 3px; background: #526775; }
+    @keyframes gSpinSlow { to { transform: rotate(360deg); } }
+    @keyframes gPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 5px rgba(8, 123, 112, 0.12); }
+      50% { transform: scale(1.16); box-shadow: 0 0 0 10px rgba(8, 123, 112, 0.04); }
+    }
+    .job-timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: 99px;
+      background: #edf5f3;
+      border: 1px solid #c5ded9;
+      color: #087b70;
+      font-size: 12px;
+      font-weight: 600;
+    }
     .job-indet {
       width: 100%;
-      height: 7px;
-      background: #e2e8f0;
+      height: 8px;
+      background: #e4eeec;
       border-radius: 99px;
       overflow: hidden;
       position: relative;
+      box-shadow: inset 0 1px 2px rgba(24, 56, 72, 0.08);
     }
     .job-indet::after {
       content: "";
       position: absolute;
       inset: 0;
-      width: 38%;
-      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      width: 44%;
+      background: linear-gradient(90deg, rgba(24,56,72,0) 0%, #183848 25%, #087b70 60%, #44bdb2 85%, rgba(68,189,178,0) 100%);
       border-radius: 99px;
-      animation: jobSlide 1.3s ease-in-out infinite;
+      animation: jobSlide 1.55s ease-in-out infinite;
     }
     @keyframes jobSlide {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(280%); }
+      0% { transform: translateX(-105%); }
+      100% { transform: translateX(245%); }
+    }
+    .job-indet.determinate::after { display: none; }
+    .job-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #183848 0%, #087b70 65%, #37b5a9 100%);
+      border-radius: 99px;
+      transition: width 0.55s cubic-bezier(.22,.61,.36,1);
     }
     .prog-fill {
       height: 100%;
@@ -793,11 +850,17 @@
 
   <div id="jobOverlay" aria-live="polite">
     <div class="job-card">
-      <div class="job-spinner"></div>
-      <div id="jobOverlayTitle" style="font-weight:700;font-size:15px;color:var(--text);">Computing...</div>
-      <div id="jobOverlayElapsed" class="mono" style="font-size:13px;font-weight:600;color:var(--accent);">0s elapsed</div>
-      <div class="job-indet"></div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.4;">Running safely in background — no server timeout. Duplicate clicks are blocked while this task finishes.</div>
+      <div class="granule-loader" aria-hidden="true">
+        <div class="g-ring"></div>
+        <div class="g-orbit"><div class="g-dot d1"></div><div class="g-dot d2"></div></div>
+        <div class="g-orbit o2"><div class="g-dot d3"></div><div class="g-dot d4"></div></div>
+        <div class="g-core"></div>
+      </div>
+      <div id="jobOverlayTitle" style="font-weight:700;font-size:15.5px;color:var(--text);letter-spacing:-0.01em;">Computing...</div>
+      <div id="jobOverlayPhase" style="font-size:12px;color:var(--muted);min-height:17px;">Initializing task…</div>
+      <div id="jobOverlayBar" class="job-indet"><div id="jobOverlayFill" class="job-fill"></div></div>
+      <div class="job-timer-pill mono"><span id="jobOverlayPct">0%</span><span>·</span><span id="jobOverlayElapsed">00:00</span><span id="jobOverlayEta" style="color:#526775;font-weight:500;"></span></div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.4;opacity:0.85;">Running safely in background — no server timeout.</div>
     </div>
   </div>
 
@@ -1549,18 +1612,32 @@
     const _activeJobKeys = new Set();
     let _jobTimerHandle = null;
 
+    const _jobPhases = [
+      'Preparing decision system…',
+      'Forming granules & feature spaces…',
+      'Evaluating models & cross-checks…',
+      'Aggregating committee metrics…',
+      'Rendering academic charts…',
+      'Still working — almost there…'
+    ];
+    function _fmtTimer(secs) {
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
     function _showJobOverlay(label, startMs) {
       const ov = document.getElementById('jobOverlay');
       const ttl = document.getElementById('jobOverlayTitle');
       const elp = document.getElementById('jobOverlayElapsed');
+      const ph = document.getElementById('jobOverlayPhase');
       if (ttl) ttl.textContent = label;
-      if (elp) elp.textContent = '0s elapsed';
+      if (elp) elp.textContent = '00:00';
+      if (ph) ph.textContent = _jobPhases[0];
       if (ov) ov.classList.add('open');
       if (_jobTimerHandle) clearInterval(_jobTimerHandle);
       _jobTimerHandle = setInterval(() => {
         const secs = Math.floor((Date.now() - startMs) / 1000);
-        if (elp) elp.textContent = `${secs}s elapsed`;
-        setStatus(`${label} (${secs}s elapsed)...`);
+        if (elp) elp.textContent = _fmtTimer(secs);
       }, 1000);
     }
 
@@ -1568,6 +1645,26 @@
       if (_jobTimerHandle) { clearInterval(_jobTimerHandle); _jobTimerHandle = null; }
       const ov = document.getElementById('jobOverlay');
       if (ov) ov.classList.remove('open');
+    }
+
+    function _updateJobOverlayProgress(pct, msg, etaS, label) {
+      const bar = document.getElementById('jobOverlayBar');
+      const fill = document.getElementById('jobOverlayFill');
+      const pctEl = document.getElementById('jobOverlayPct');
+      const ph = document.getElementById('jobOverlayPhase');
+      const etaEl = document.getElementById('jobOverlayEta');
+      if (typeof pct === 'number' && pct > 0) {
+        if (bar) bar.classList.add('determinate');
+        if (fill) fill.style.width = `${Math.min(100, Math.round(pct))}%`;
+        if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+      } else {
+        if (bar) bar.classList.remove('determinate');
+        if (fill) fill.style.width = '0%';
+        if (pctEl) pctEl.textContent = '…';
+      }
+      if (ph && msg) ph.textContent = msg;
+      if (etaEl) etaEl.textContent = (typeof etaS === 'number' && etaS > 0) ? `· ~${_fmtTimer(etaS)} left` : '';
+      if (msg) setStatus(`${label} — ${msg}${typeof etaS === 'number' ? ` (~${_fmtTimer(etaS)} left)` : ''}`);
     }
 
     async function runAsyncJob(task, payload, label) {
@@ -1579,6 +1676,7 @@
       _activeJobKeys.add(key);
       const startMs = Date.now();
       _showJobOverlay(label, startMs);
+      _updateJobOverlayProgress(0, 'Initializing task…', null, label);
       try {
         const start = await api('/api/jobs/start', {
           method: 'POST',
@@ -1587,12 +1685,16 @@
         });
         const jobId = start.job_id;
         while (true) {
-          await new Promise(res => setTimeout(res, 1800));
+          await new Promise(res => setTimeout(res, 1100));
           const st = await api(`/api/jobs/${jobId}`);
-          if (st.status === 'running') continue;
+          if (st.status === 'running') {
+            _updateJobOverlayProgress(st.progress_pct, st.progress_msg, st.eta_s, label);
+            continue;
+          }
           if (st.status === 'error') {
             throw new Error(st.error || 'Background job failed.');
           }
+          _updateJobOverlayProgress(100, 'Complete', 0, label);
           return st.result;
         }
       } finally {
